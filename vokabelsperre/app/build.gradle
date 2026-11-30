@@ -1,0 +1,42 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'de.vokabelsperre'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'de.vokabelsperre'
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+
+    signingConfigs {
+        // Fester Schluessel im Repo, damit spaetere Versionen sich als Update
+        // installieren lassen. Nur fuer privaten Gebrauch (Sideload).
+        fixed {
+            storeFile file('vokabelsperre.keystore')
+            storePassword 'vokabelsperre'
+            keyAlias 'vokabelsperre'
+            keyPassword 'vokabelsperre'
+        }
+    }
+
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.fixed
+        }
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.fixed
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

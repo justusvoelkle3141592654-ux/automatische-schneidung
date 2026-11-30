@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Vokabelsperre</string>
+    <string name="service_name">Vokabelsperre</string>
+    <string name="service_description">Liest in der Phase6-App mit, wie viele Vokabeln du gelernt hast, und sperrt andere Apps, bis dein Tagesziel erreicht ist. Es werden nur Texte aus der Phase6-App ausgewertet; nichts wird gesendet oder gespeichert außer den Tageszählern.</string>
+</resources>
