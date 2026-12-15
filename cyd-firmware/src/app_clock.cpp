@@ -227,6 +227,7 @@ void apps::init() {
 }
 
 void apps::globalTick() {
+    apps::newsRelease();
     if (beepUntil && core::now >= beepUntil) { plat::tone(0); beepUntil = 0; }
     if (tmRun && tmRemaining() == 0) {
         tmRun = false; tmLeft = tmTotal;

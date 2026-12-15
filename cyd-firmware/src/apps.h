@@ -4,7 +4,8 @@
 
 namespace apps {
 void init();
-void globalTick();  // Wecker/Timer laufen auch im Hintergrund
+void globalTick();
+void newsRelease();  // Nachrichten-Bilder freigeben, sobald moeglich  // Wecker/Timer laufen auch im Hintergrund
 void beep(uint32_t freq, uint32_t ms);  // kurzer Ton (falls Toene an)
 
 App* home();

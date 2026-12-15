@@ -18,7 +18,8 @@ namespace {
 const char* BASE = "https://justusvoelkle3141592654-ux.github.io/automatische-schneidung/videos/";
 const int VW = 256, VH = 144;      // Videogroesse
 const int PW = 96, PH = 54;        // Vorschaubild
-const size_t SLOT = 24 * 1024;     // max. Groesse eines JPEG-Einzelbilds
+const size_t SLOT = 16 * 1024;     // max. Groesse eines JPEG-Einzelbilds
+const int NP = 4, PR = VH / NP;    // Bild in 4 Bloecken zu 36 Zeilen (kein grosser Block noetig)
 const int ITEM_H = 66, LIST_TOP = 40;
 
 struct Video {
@@ -100,7 +101,9 @@ class Videos : public App {
     // Abspielen
     int view = 0;  // 0 Liste, 1 Player
     int sel = -1;
-    uint16_t* pix = nullptr;
+    uint16_t* pix[NP] = {nullptr, nullptr, nullptr, nullptr};
+    bool pixOk() const { for (int k = 0; k < NP; k++) if (!pix[k]) return false; return true; }
+    void freePix() { for (int k = 0; k < NP; k++) { free(pix[k]); pix[k] = nullptr; } }
     bool have = false, playing = false, full = false, finished = false;
     int frameNo = 0, readIdx = 0, retries = 0;
     int pendingSkip = -1;  // >=0: Datenstrom ab diesem Bild neu starten
@@ -160,10 +163,15 @@ class Videos : public App {
     void openVideo(int i) {
         if (!slot[0]) slot[0] = (uint8_t*)malloc(SLOT);
         if (!slot[1]) slot[1] = (uint8_t*)malloc(SLOT);
-        if (!pix) pix = (uint16_t*)malloc(VW * VH * 2);
-        if (!slot[0] || !slot[1] || !pix) {
+        for (int k = 0; k < NP; k++) {
+            if (!pix[k]) pix[k] = (uint16_t*)malloc(VW * PR * 2);
+            if (pix[k]) memset(pix[k], 0, VW * PR * 2);
+        }
+        if (!slot[0] || !slot[1] || !pixOk()) {
             closePlayer();
-            core::toast("Zu wenig Speicher");
+            char b[64];
+            snprintf(b, sizeof b, "Zu wenig Speicher (frei %u KB)", (unsigned)(plat::freeHeap() / 1024));
+            core::toast(b, 4000);
             return;
         }
         sel = i;
@@ -180,8 +188,7 @@ class Videos : public App {
     void closePlayer() {
         if (sRunning) sStop = true;
         pendingSkip = -1;
-        free(pix);
-        pix = nullptr;
+        freePix();
         view = 0;
         full = false;
         playing = false;
@@ -219,11 +226,11 @@ public:
             pendingSkip = -1;
             startStream(s);
         }
-        if (!playing || !pix) return;
+        if (!playing || !pixOk()) return;
         if (core::now + 1 < nextAt) return;
         int ri = readIdx;
         if (slotReady[ri]) {
-            if (jpegDecodeInto(slot[ri], slotLen[ri], pix, VW, VH)) have = true;
+            if (jpegDecodeParts(slot[ri], slotLen[ri], pix, PR, VW, VH)) have = true;
             plat::lock();
             slotReady[ri] = false;
             plat::unlock();
@@ -291,7 +298,8 @@ public:
         bool loading = !have || (playing && pendingSkip >= 0);
         if (full) {
             g.fill(col::BLACK);
-            if (have) g.blitScaled(0, 30, 320, 180, pix, VW, VH);
+            if (have)
+                for (int k = 0; k < NP; k++) g.blitScaled(0, 30 + k * 45, 320, 45, pix[k], VW, PR);
             if (total() > 0) {
                 int w = SCR_W * std::min(frameNo, total()) / total();
                 g.fillRect(0, SCR_H - 3, w, 3, col::ACCENT);
@@ -300,7 +308,8 @@ public:
             g.fill(col::BG);
             ui::header(g, v.title.c_str());
             int x = (SCR_W - VW) / 2, y = 40;
-            if (have) g.blit(x, y, VW, VH, pix);
+            if (have)
+                for (int k = 0; k < NP; k++) g.blit(x, y + k * PR, VW, PR, pix[k]);
             else g.fillRect(x, y, VW, VH, col::BLACK);
             // Fortschritt
             int bx = 16, bw = SCR_W - 32, by = 192;

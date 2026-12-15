@@ -85,14 +85,24 @@ public:
     const char* name() override { return "Nachrichten"; }
 
     void enter() override {
+        releasePending = false;
         view = 0;
         if (loadedTab != tab || core::now - loadedAt > 10 * 60000 || arts.empty()) reload();
     }
     void leave() override {
         // Bilder freigeben (Speicher!)
-        if (plat::backgroundBusy()) return;  // laeuft noch - beim naechsten Mal
+        releasePending = true;
+        releaseMemory();
+    }
+    // wird auch nach dem Verlassen regelmaessig aufgerufen, bis der Hintergrund fertig ist
+    bool releasePending = false;
+    void releaseMemory() {
+        if (!releasePending || plat::backgroundBusy()) return;
+        releasePending = false;
+        plat::lock();
         for (auto& a : arts) { free(a.thumb); a.thumb = nullptr; a.thumbState = 0; }
         free(bigImg); bigImg = nullptr; bigState = 0;
+        plat::unlock();
     }
 
     void reload() {
@@ -410,3 +420,4 @@ News inst;
 }  // namespace
 
 App* apps::news() { return &inst; }
+void apps::newsRelease() { if (core::current() != &inst) inst.releaseMemory(); }
