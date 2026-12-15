@@ -35,6 +35,11 @@ void pushBand(int y, uint16_t* b) {
     }
 }
 void frameEnd() {}
+void pushRect(int x, int y, int w, int h, const uint16_t* px) {
+    for (int j = 0; j < h; j++)
+        for (int i = 0; i < w; i++)
+            if (x + i >= 0 && x + i < SCR_W && y + j >= 0 && y + j < SCR_H) g_fb[(y + j) * SCR_W + x + i] = px[j * w + i];
+}
 void setBacklight(uint8_t) {}
 bool touchRead(int& x, int& y) { x = g_touchX; y = g_touchY; return g_touchDown; }
 bool touchRaw(int& rx, int& ry) { rx = g_touchX * 12; ry = g_touchY * 15; return g_touchDown; }

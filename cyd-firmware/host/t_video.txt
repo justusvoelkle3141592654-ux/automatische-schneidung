@@ -1,13 +1,12 @@
 frames 3
 drag 280 140 40 140 8
 frames 10
-shot home2
 tap 200 180
 frames 10
 shot vlist
 tap 160 75
-frames 30
+frames 4
 shot vplay
-tap 160 110
-frames 5
+tap 160 130
+frames 3
 shot vfull

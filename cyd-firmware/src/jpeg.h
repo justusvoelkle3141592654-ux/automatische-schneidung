@@ -11,3 +11,6 @@ bool jpegDecodeInto(const uint8_t* data, size_t len, uint16_t* out, int tw, int 
 // Wie oben, Zielbild aber in mehreren Bloecken zu je partRows Zeilen
 // (braucht keinen grossen zusammenhaengenden Speicherblock)
 bool jpegDecodeParts(const uint8_t* data, size_t len, uint16_t* const* parts, int partRows, int tw, int th);
+// Dekodiert und schreibt direkt aufs Display (plat::pushRect), auf dw x dh skaliert.
+// Braucht nur ~5 KB Arbeitsspeicher. Nur aus dem Haupt-Task aufrufen.
+bool jpegDecodeToScreen(const uint8_t* data, size_t len, int x, int y, int dw, int dh);

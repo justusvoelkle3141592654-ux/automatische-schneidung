@@ -23,6 +23,8 @@ uint16_t* bandBuffer();            // freier Puffer fuer den naechsten Streifen
 void pushBand(int y, uint16_t* b);  // Streifen senden (asynchron per DMA)
 void frameEnd();
 void setBacklight(uint8_t level);  // 0..255
+// Rechteck direkt aufs Display (native RGB565), nur ausserhalb von frameBegin/End
+void pushRect(int x, int y, int w, int h, const uint16_t* px);
 
 // ── Touch (bereits kalibriert, Bildschirmkoordinaten)
 bool touchRead(int& x, int& y);

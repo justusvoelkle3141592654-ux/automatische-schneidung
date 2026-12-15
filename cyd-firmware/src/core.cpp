@@ -88,7 +88,9 @@ static void pollTouch() {
 static void render() {
     static Gfx g;
     plat::frameBegin();
+    bool overlay = now < toastUntil || apps::alarmActive();
     for (int b = 0; b < BAND_COUNT; b++) {
+        if (!overlay && cur && cur->keepBand(b * BAND_H)) continue;
         uint16_t* buf = plat::bandBuffer();
         g.beginBand(buf, b * BAND_H);
         g.fill(col::BG);

@@ -1,4 +1,5 @@
 #include "jpeg.h"
+#include "plat.h"
 #include <stdlib.h>
 #include <string.h>
 extern "C" {
@@ -71,6 +72,7 @@ static bool decode(const uint8_t* data, size_t len, uint16_t* const* parts, int 
     memset(&c, 0, sizeof c);
     c.data = data; c.len = len; c.tw = tw; c.th = th;
     JDEC jd;
+    memset(&jd, 0, sizeof jd);  // TJpgDec setzt nicht alle Felder selbst
     JRESULT res = jd_prepare(&jd, inFunc, work, 4096, &c);
     if (res != JDR_OK) { free(work); return false; }
     // groesstmoegliche Verkleinerung, die noch >= Zielgroesse ist
@@ -113,4 +115,64 @@ uint16_t* jpegDecodeCover(const uint8_t* data, size_t len, int tw, int th) {
     uint16_t* p[1] = {out};
     if (!decode(data, len, p, th, tw, th)) { free(out); return nullptr; }
     return out;
+}
+
+// ── direkt aufs Display
+namespace {
+struct ScrCtx {
+    const uint8_t* data;
+    size_t len, pos;
+    int x, y, dw, dh, sw, sh;
+};
+size_t scrIn(JDEC* jd, uint8_t* buf, size_t n) {
+    ScrCtx* c = (ScrCtx*)jd->device;
+    if (c->pos + n > c->len) n = c->len - c->pos;
+    if (buf) memcpy(buf, c->data + c->pos, n);
+    c->pos += n;
+    return n;
+}
+uint16_t scrTmp[40 * 40];
+int scrOut(JDEC* jd, void* bitmap, JRECT* r) {
+    ScrCtx* c = (ScrCtx*)jd->device;
+    const uint16_t* src = (const uint16_t*)bitmap;
+    int bw = r->right - r->left + 1;
+    int dx0 = r->left * c->dw / c->sw, dx1 = (r->right + 1) * c->dw / c->sw;
+    int dy0 = r->top * c->dh / c->sh, dy1 = (r->bottom + 1) * c->dh / c->sh;
+    int w = dx1 - dx0, h = dy1 - dy0;
+    if (w <= 0 || h <= 0) return 1;
+    if (w == bw && h == r->bottom - r->top + 1) {  // 1:1
+        plat::pushRect(c->x + dx0, c->y + dy0, w, h, src);
+        return 1;
+    }
+    if (w > 40 || h > 40) return 1;
+    for (int j = 0; j < h; j++) {
+        int sy = (dy0 + j) * c->sh / c->dh - r->top;
+        if (sy < 0) sy = 0;
+        if (sy > r->bottom - r->top) sy = r->bottom - r->top;
+        for (int i = 0; i < w; i++) {
+            int sx = (dx0 + i) * c->sw / c->dw - r->left;
+            if (sx < 0) sx = 0;
+            if (sx >= bw) sx = bw - 1;
+            scrTmp[j * w + i] = src[sy * bw + sx];
+        }
+    }
+    plat::pushRect(c->x + dx0, c->y + dy0, w, h, scrTmp);
+    return 1;
+}
+}  // namespace
+
+bool jpegDecodeToScreen(const uint8_t* data, size_t len, int x, int y, int dw, int dh) {
+    if (!data || len < 4 || data[0] != 0xFF || data[1] != 0xD8) return false;
+    static void* work = nullptr;  // nur Haupt-Task -> darf wiederverwendet werden
+    if (!work) work = malloc(4096);
+    if (!work) return false;
+    ScrCtx c;
+    c.data = data; c.len = len; c.pos = 0;
+    c.x = x; c.y = y; c.dw = dw; c.dh = dh;
+    JDEC jd;
+    memset(&jd, 0, sizeof jd);  // TJpgDec setzt nicht alle Felder selbst
+    if (jd_prepare(&jd, scrIn, work, 4096, &c) != JDR_OK) return false;
+    c.sw = jd.width;
+    c.sh = jd.height;
+    return jd_decomp(&jd, scrOut, 0) == JDR_OK;
 }

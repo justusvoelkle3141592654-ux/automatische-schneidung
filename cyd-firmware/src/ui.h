@@ -49,6 +49,8 @@ public:
     virtual void draw(Gfx& g) = 0;       // pro Streifen aufgerufen
     virtual void onTouch(const TouchEv& e) {}
     virtual bool animated() { return false; }  // true = jedes Bild neu zeichnen
+    // true = dieser Streifen (ab Zeile y) wird von der App direkt beschrieben (Video)
+    virtual bool keepBand(int y) { return false; }
 };
 
 namespace core {

@@ -1,6 +1,6 @@
 {
   "name": "CYD Mini-Apps 6 (Nachrichten, Wetter, Sprit, Kriegszähler, Notizen, Uhr, Spiele, Videos)",
-  "version": "6.2.0",
+  "version": "6.3.0",
   "builds": [
     {
       "chipFamily": "ESP32",

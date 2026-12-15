@@ -1,7 +1,9 @@
 // Videos: streamt MJPEG-Dateien (aneinandergehaengte JPEGs, 256x144, 12 B/s)
 // von der GitHub-Pages-Seite und spielt sie Bild fuer Bild ab.
 // Der Hintergrund-Task laedt und zerlegt den Datenstrom in Einzelbilder
-// (zwei Puffer im Wechsel), der Haupt-Task dekodiert im Takt des Videos.
+// (zwei Puffer im Wechsel), der Haupt-Task dekodiert im Takt des Videos und
+// schreibt die Pixel direkt aufs Display (kein grosser Bildspeicher noetig).
+// Die Streifen mit dem Video zeichnet die normale Darstellung dann nicht neu.
 #include "apps.h"
 #include "jpeg.h"
 #include "plat.h"
@@ -19,7 +21,6 @@ const char* BASE = "https://justusvoelkle3141592654-ux.github.io/automatische-sc
 const int VW = 256, VH = 144;      // Videogroesse
 const int PW = 96, PH = 54;        // Vorschaubild
 const size_t SLOT = 16 * 1024;     // max. Groesse eines JPEG-Einzelbilds
-const int NP = 4, PR = VH / NP;    // Bild in 4 Bloecken zu 36 Zeilen (kein grosser Block noetig)
 const int ITEM_H = 66, LIST_TOP = 40;
 
 struct Video {
@@ -101,13 +102,24 @@ class Videos : public App {
     // Abspielen
     int view = 0;  // 0 Liste, 1 Player
     int sel = -1;
-    uint16_t* pix[NP] = {nullptr, nullptr, nullptr, nullptr};
-    bool pixOk() const { for (int k = 0; k < NP; k++) if (!pix[k]) return false; return true; }
-    void freePix() { for (int k = 0; k < NP; k++) { free(pix[k]); pix[k] = nullptr; } }
-    bool have = false, playing = false, full = false, finished = false;
+    bool have = false;        // Videobild steht gerade auf dem Display
+    bool playing = false, full = false, finished = false;
     int frameNo = 0, readIdx = 0, retries = 0;
-    int pendingSkip = -1;  // >=0: Datenstrom ab diesem Bild neu starten
+    int pendingSkip = -1;     // >=0: Datenstrom ab diesem Bild neu starten
     uint32_t nextAt = 0;
+    uint32_t bgFrame = 0;     // in diesem Bild wird der Hintergrund komplett gezeichnet
+    uint8_t* last = nullptr;  // Kopie des letzten Einzelbilds (zum Neuzeichnen)
+    size_t lastLen = 0;
+    bool needRepaint = false;
+    bool netError = false;
+
+    // Videobereich auf dem Display
+    int vx() const { return full ? 0 : (SCR_W - VW) / 2; }
+    int vy() const { return full ? 30 : 63; }
+    int vw() const { return full ? 320 : VW; }
+    int vh() const { return full ? 180 : VH; }
+    // Streifen, die das Video selbst beschreibt (normal: 60..209, Vollbild: 30..209)
+    bool videoBand(int y) const { return y >= (full ? 30 : 60) && y < 210; }
 
     void loadList() {
         state = 1;
@@ -159,39 +171,51 @@ class Videos : public App {
         if (sRunning) sStop = true;
         pendingSkip = skip;
     }
+    // Layout hat sich geaendert: ein Bild lang alles normal zeichnen, dann Video drauf
+    void relayout() {
+        have = false;
+        bgFrame = core::frameCount;
+        needRepaint = lastLen > 0;
+        core::invalidate();
+    }
+    void showFrame(const uint8_t* d, size_t n) {
+        if (jpegDecodeToScreen(d, n, vx(), vy(), vw(), vh())) have = true;
+    }
 
     void openVideo(int i) {
         if (!slot[0]) slot[0] = (uint8_t*)malloc(SLOT);
         if (!slot[1]) slot[1] = (uint8_t*)malloc(SLOT);
-        for (int k = 0; k < NP; k++) {
-            if (!pix[k]) pix[k] = (uint16_t*)malloc(VW * PR * 2);
-            if (pix[k]) memset(pix[k], 0, VW * PR * 2);
-        }
-        if (!slot[0] || !slot[1] || !pixOk()) {
-            closePlayer();
+        if (!slot[0] || !slot[1]) {
             char b[64];
             snprintf(b, sizeof b, "Zu wenig Speicher (frei %u KB)", (unsigned)(plat::freeHeap() / 1024));
             core::toast(b, 4000);
             return;
         }
+        if (!last) last = (uint8_t*)malloc(SLOT);  // optional
+        lastLen = 0;
         sel = i;
         view = 1;
-        have = false;
+        netError = false;
         playing = true;
         finished = false;
         full = false;
         frameNo = 0;
         retries = 0;
         nextAt = core::now;
+        relayout();
         requestStream(0);
     }
     void closePlayer() {
         if (sRunning) sStop = true;
         pendingSkip = -1;
-        freePix();
         view = 0;
         full = false;
         playing = false;
+        have = false;
+        free(last);
+        last = nullptr;
+        lastLen = 0;
+        core::invalidate();
     }
     int total() const { return sel >= 0 ? list[sel].frames : 0; }
     int fps() const { return sel >= 0 ? list[sel].fps : 12; }
@@ -207,6 +231,9 @@ public:
     void leave() override { closePlayer(); }
     bool animated() override {
         return state == 1 || view == 1 || sc.dragging || sc.tick() || pendingSkip >= 0;
+    }
+    bool keepBand(int y) override {
+        return view == 1 && have && core::frameCount > bgFrame && videoBand(y);
     }
 
     void tick() override {
@@ -226,11 +253,17 @@ public:
             pendingSkip = -1;
             startStream(s);
         }
-        if (!playing || !pixOk()) return;
+        if (core::frameCount <= bgFrame) return;  // erst Hintergrund zeichnen lassen
+        if (needRepaint) {
+            needRepaint = false;
+            if (last && lastLen) showFrame(last, lastLen);
+        }
+        if (!playing) return;
         if (core::now + 1 < nextAt) return;
         int ri = readIdx;
         if (slotReady[ri]) {
-            if (jpegDecodeParts(slot[ri], slotLen[ri], pix, PR, VW, VH)) have = true;
+            showFrame(slot[ri], slotLen[ri]);
+            if (last) { memcpy(last, slot[ri], slotLen[ri]); lastLen = slotLen[ri]; }
             plat::lock();
             slotReady[ri] = false;
             plat::unlock();
@@ -245,13 +278,14 @@ public:
             if (total() == 0 || frameNo >= total() - 2) {
                 playing = false;
                 finished = true;
-                full = false;
+                if (full) { full = false; relayout(); }
             } else if (retries < 3) {
                 retries++;
                 requestStream(frameNo);  // Verbindung abgerissen: an gleicher Stelle weiter
             } else {
                 playing = false;
-                core::toast("Verbindung abgebrochen");
+                netError = true;
+                core::invalidate();
             }
         } else {
             nextAt = core::now;  // Puffer leer: warten
@@ -295,41 +329,43 @@ public:
 
     void drawPlayer(Gfx& g) {
         Video& v = list[sel];
-        bool loading = !have || (playing && pendingSkip >= 0);
+        // Videostreifen werden gerade normal gezeichnet -> danach Video neu aufs Display
+        if (have && videoBand(g.bandY)) needRepaint = true, have = false, bgFrame = core::frameCount;
+        bool loading = playing && (frameNo == 0 || pendingSkip >= 0 || (sRunning && !slotReady[readIdx] && core::now > nextAt + 600));
         if (full) {
             g.fill(col::BLACK);
-            if (have)
-                for (int k = 0; k < NP; k++) g.blitScaled(0, 30 + k * 45, 320, 45, pix[k], VW, PR);
             if (total() > 0) {
                 int w = SCR_W * std::min(frameNo, total()) / total();
                 g.fillRect(0, SCR_H - 3, w, 3, col::ACCENT);
             }
         } else {
-            g.fill(col::BG);
             ui::header(g, v.title.c_str());
-            int x = (SCR_W - VW) / 2, y = 40;
-            if (have)
-                for (int k = 0; k < NP; k++) g.blit(x, y + k * PR, VW, PR, pix[k]);
-            else g.fillRect(x, y, VW, VH, col::BLACK);
-            // Fortschritt
-            int bx = 16, bw = SCR_W - 32, by = 192;
-            g.fillRoundRect(bx, by, bw, 4, 2, col::CARD2);
-            float f = total() > 0 ? std::min(1.f, (float)frameNo / total()) : 0;
-            g.fillRoundRect(bx, by, std::max(4, (int)(bw * f)), 4, 2, col::ACCENT);
-            g.fillCircle(bx + bw * f, by + 2, 5, col::WHITE);
-            char a[12], b[12];
-            fmtTime(a, sizeof a, frameNo / fps());
-            fmtTime(b, sizeof b, total() / fps());
-            g.text(bx, by + 10, a, F_SMALL, col::MUTE);
-            g.text(bx + bw, by + 10, b, F_SMALL, col::MUTE, AL_RIGHT);
-            // Knoepfe
-            g.fillCircle(SCR_W / 2.f, 222, 15, col::ACCENT);
-            if (finished) ui::icon(g, ui::IC_REFRESH, SCR_W / 2.f, 222, 14, col::WHITE);
-            else ui::icon(g, playing ? ui::IC_PAUSE : ui::IC_PLAY, SCR_W / 2.f + (playing ? 0 : 1), 222, 14, col::WHITE);
-            g.text(SCR_W - 16, 216, "Vollbild", F_SMALL, col::MUTE, AL_RIGHT);
+            g.text(SCR_W / 2, 41, v.info.c_str(), F_SMALL, col::MUTE, AL_CENTER);
+            g.fillRect(vx(), vy(), VW, VH, col::BLACK);
+            // Steuerleiste
+            int cy = 225;
+            g.fillCircle(26, cy, 13, col::ACCENT);
+            if (finished) ui::icon(g, ui::IC_REFRESH, 26, cy, 12, col::WHITE);
+            else ui::icon(g, playing ? ui::IC_PAUSE : ui::IC_PLAY, 26.f + (playing ? 0 : 1), cy, 12, col::WHITE);
+            int bx = 50, bw = 170;
+            if (netError) {
+                g.text(bx, cy - 7, "Verbindung weg – Play tippen", F_SMALL, col::BAD);
+            } else {
+                float f = total() > 0 ? std::min(1.f, (float)frameNo / total()) : 0;
+                g.fillRoundRect(bx, cy - 2, bw, 4, 2, col::CARD2);
+                g.fillRoundRect(bx, cy - 2, std::max(4, (int)(bw * f)), 4, 2, col::ACCENT);
+                g.fillCircle(bx + bw * f, cy, 5, col::WHITE);
+                char a[12], b[12], t[28];
+                fmtTime(a, sizeof a, frameNo / fps());
+                fmtTime(b, sizeof b, total() / fps());
+                snprintf(t, sizeof t, "%s / %s", a, b);
+                g.text(bx + bw + 8, cy - 7, t, F_SMALL, col::MUTE);
+            }
+            g.fillRoundRect(SCR_W - 30, cy - 9, 22, 18, 4, col::CARD2);
+            g.rect(SCR_W - 25, cy - 5, 12, 10, col::TEXT);
         }
-        if (loading && playing) {
-            float cy = full ? 120 : 112;
+        if (loading) {
+            float cy = vy() + vh() / 2.f;
             g.fillCircle(SCR_W / 2.f, cy, 20, rgb(20, 24, 36));
             ui::spinner(g, SCR_W / 2, (int)cy, 12, col::WHITE);
         }
@@ -343,24 +379,29 @@ public:
     void onTouch(const TouchEv& e) override {
         if (view == 1) {
             if (e.type != TouchEv::TAP) return;
-            if (full) { full = false; core::invalidate(); return; }
-            if (ui::backHit(e)) { closePlayer(); core::invalidate(); return; }
-            if (hit(e, (SCR_W - VW) / 2, 40, VW, VH) || hit(e, SCR_W - 80, 206, 80, 34)) {
-                if (have) full = true;
-            } else if (hit(e, SCR_W / 2 - 24, 204, 48, 36)) {
+            if (full) { full = false; relayout(); return; }
+            if (ui::backHit(e)) { closePlayer(); return; }
+            if (hit(e, vx(), vy(), VW, VH) || e.x > SCR_W - 40 && e.y > 205) {
+                if (frameNo > 0) { full = true; relayout(); }
+            } else if (e.y > 205 && e.x < 44) {
                 if (finished) {
                     finished = false;
                     playing = true;
                     frameNo = 0;
-                    have = false;
                     nextAt = core::now;
                     requestStream(0);
+                } else if (netError) {
+                    netError = false;
+                    playing = true;
+                    retries = 0;
+                    nextAt = core::now;
+                    requestStream(frameNo);
                 } else {
                     playing = !playing;
                     nextAt = core::now;
                 }
-            } else if (e.y >= 180 && e.y < 204 && total() > 0) {  // spulen
-                float f = (e.x - 16) / (float)(SCR_W - 32);
+            } else if (e.y > 205 && e.x >= 44 && e.x < 226 && total() > 0) {  // spulen
+                float f = (e.x - 50) / 170.f;
                 f = f < 0 ? 0 : (f > 1 ? 1 : f);
                 frameNo = (int)(f * total());
                 finished = false;

@@ -127,6 +127,13 @@ void frameEnd() {
     if (dmaOk) tft.dmaWait();
     tft.endWrite();
 }
+void pushRect(int x, int y, int w, int h, const uint16_t* px) {
+    tft.startWrite();
+    tft.setSwapBytes(true);
+    tft.pushImage(x, y, w, h, (uint16_t*)px);
+    tft.setSwapBytes(false);
+    tft.endWrite();
+}
 void setBacklight(uint8_t level) {
 #if ESP_ARDUINO_VERSION_MAJOR >= 3
     ledcWrite(BL_PIN, level);
