@@ -1,0 +1,1 @@
+{"message": "The data were fetched successfully.", "data": {"date": "2026-12-14", "day": 1390, "resource": "https://x", "war_status": {"code": 1, "alias": "active"}, "stats": {"personnel_units": 1215430, "tanks": 11400}, "increase": {"personnel_units": 1140, "tanks": 5}}}

@@ -1,0 +1,15 @@
+#pragma once
+#include <stdint.h>
+#include <string>
+
+// HTML-Tags entfernen, Entities (&amp; &quot; &#8222; ...) in UTF-8 wandeln,
+// Leerraum zusammenfassen.
+std::string cleanHtml(const std::string& in);
+std::string urlEncode(const std::string& s);
+void appendUtf8(std::string& out, uint32_t cp);
+// "2026-12-15T13:42:10+01:00" -> "13:42"
+std::string isoTime(const std::string& iso);
+// "2026-12-15T..." -> "15.12."
+std::string isoDay(const std::string& iso);
+// Zahl mit Tausenderpunkten
+std::string groupNum(long long v);

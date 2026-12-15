@@ -1,0 +1,18 @@
+frames 3
+tap 40 100
+frames 40
+shot news_list
+drag 160 200 160 80 6
+frames 30
+shot news_scroll
+tap 160 120
+frames 30
+shot news_art
+drag 160 200 160 60 6
+frames 20
+shot news_art2
+tap 18 18
+frames 5
+tap 120 52
+frames 20
+shot news_tab

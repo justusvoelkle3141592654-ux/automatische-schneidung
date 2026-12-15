@@ -1,0 +1,35 @@
+// Verzeichnis aller Apps
+#pragma once
+#include "ui.h"
+
+namespace apps {
+void init();
+void globalTick();  // Wecker/Timer laufen auch im Hintergrund
+void beep(uint32_t freq, uint32_t ms);  // kurzer Ton (falls Toene an)
+
+App* home();
+App* news();
+App* weather();
+App* fuel();
+App* war();
+App* notes();
+App* clock();
+App* calc();
+App* photos();
+App* snake();
+App* maze();
+App* blocks();
+App* fly();
+App* ttt();
+App* quiz();
+App* settings();
+App* calibration();
+
+// Wecker/Timer-Alarm (ueberdeckt jede App)
+bool alarmActive();
+void drawAlarmOverlay(Gfx& g);
+bool alarmOverlayTouch(const TouchEv& e);
+
+// Kurzinfo Wetter fuer den Startbildschirm
+bool weatherSummary(int& tempC, int& code, bool& day);
+}  // namespace apps

@@ -1,0 +1,107 @@
+{
+ "stand": "Mitte 2026",
+ "konflikte": [
+  {
+   "name": "Russland – Ukraine",
+   "start": "2022-02-24",
+   "ende": "",
+   "hinweis": "Die tatsächlichen Zahlen liegen nach Einschätzung der UN deutlich höher.",
+   "zahlen": [
+    {
+     "label": "Getötete Zivilisten (UN-verifiziert)",
+     "wert": 14000,
+     "praefix": "mind.",
+     "quelle": "UN-Menschenrechtsbüro OHCHR",
+     "stand": "Ende 2025"
+    },
+    {
+     "label": "Verletzte Zivilisten (UN-verifiziert)",
+     "wert": 35000,
+     "praefix": "mind.",
+     "quelle": "UN-Menschenrechtsbüro OHCHR",
+     "stand": "Ende 2025"
+    },
+    {
+     "label": "Getötete russische Soldaten (namentlich belegt)",
+     "wert": 120000,
+     "praefix": "mehr als",
+     "quelle": "BBC Russisch / Mediazona",
+     "stand": "Herbst 2025"
+    },
+    {
+     "label": "Getötete ukrainische Soldaten (offiziell)",
+     "wert": 46000,
+     "praefix": "",
+     "quelle": "Präsident Selenskyj",
+     "stand": "Feb. 2025"
+    }
+   ]
+  },
+  {
+   "name": "Gaza-Krieg",
+   "start": "2023-10-07",
+   "ende": "",
+   "hinweis": "Seit 10.10.2025 gilt eine brüchige Waffenruhe. Zahlen aus Gaza stammen vom dortigen Gesundheitsministerium.",
+   "zahlen": [
+    {
+     "label": "Getötete im Gazastreifen",
+     "wert": 68000,
+     "praefix": "mehr als",
+     "quelle": "Gesundheitsministerium Gaza",
+     "stand": "Okt. 2025"
+    },
+    {
+     "label": "Getötete in Israel am 7. Oktober 2023",
+     "wert": 1200,
+     "praefix": "ca.",
+     "quelle": "Israelische Behörden",
+     "stand": "2023"
+    }
+   ]
+  },
+  {
+   "name": "Israel – Iran (Zwölftagekrieg)",
+   "start": "2025-06-13",
+   "ende": "2025-06-24",
+   "hinweis": "Kurzer Krieg mit Luftangriffen auf beiden Seiten, beendet durch eine Waffenruhe.",
+   "zahlen": [
+    {
+     "label": "Getötete im Iran",
+     "wert": 1000,
+     "praefix": "mehr als",
+     "quelle": "Iranische Behörden",
+     "stand": "Juli 2025"
+    },
+    {
+     "label": "Getötete in Israel",
+     "wert": 28,
+     "praefix": "",
+     "quelle": "Israelische Behörden",
+     "stand": "Juni 2025"
+    }
+   ]
+  },
+  {
+   "name": "Bürgerkrieg im Sudan",
+   "start": "2023-04-15",
+   "ende": "",
+   "hinweis": "Eine der größten humanitären Katastrophen weltweit; genaue Zahlen sind kaum zu ermitteln.",
+   "zahlen": [
+    {
+     "label": "Getötete (Schätzung)",
+     "wert": 150000,
+     "praefix": "bis zu",
+     "quelle": "Schätzung US-Sondergesandter",
+     "stand": "2024"
+    },
+    {
+     "label": "Vertriebene Menschen",
+     "wert": 12000000,
+     "praefix": "mehr als",
+     "quelle": "UNHCR / IOM",
+     "stand": "2025"
+    }
+   ]
+  }
+ ]
+}

@@ -1,6 +1,7 @@
 // Automatisch generierte Foto-Galerie (RGB565, 132x132), nicht von Hand bearbeiten
 #pragma once
-#include <Arduino.h>
+#include <stdint.h>
+#include "gfx.h"
 #define PHOTO_SIZE 132
 
 const uint16_t photo0[PHOTO_SIZE * PHOTO_SIZE] PROGMEM = {
@@ -6555,4 +6556,4 @@ const uint16_t photo5[PHOTO_SIZE * PHOTO_SIZE] PROGMEM = {
 20965,20835,8321,18722,41932,46450,44305,44368,15012,10787,12932,12868,8610,10723,4353,6498,
 };
 
-const uint16_t* const PHOTOS[6] = { photo0, photo1, photo2, photo3, photo4, photo5 };
+static const uint16_t* const PHOTOS[6] = { photo0, photo1, photo2, photo3, photo4, photo5 };

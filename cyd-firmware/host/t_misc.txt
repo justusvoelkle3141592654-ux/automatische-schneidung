@@ -1,0 +1,36 @@
+frames 3
+drag 280 140 40 140 8
+frames 10
+tap 280 180
+frames 10
+shot settings
+tap 160 70
+frames 5
+shot wifi
+tap 18 18
+tap 18 18
+frames 5
+drag 40 140 280 140 8
+frames 10
+tap 120 180
+frames 8
+shot clock_sw
+tap 80 168
+frames 50
+tap 230 168
+frames 30
+shot clock_sw2
+tap 160 56
+frames 5
+tap 208 92
+tap 205 200
+frames 48
+shot timer
+tap 260 56
+frames 5
+shot alarm
+tap 160 56
+tap 208 92
+tap 205 200
+frames 1500
+shot alarm_ring

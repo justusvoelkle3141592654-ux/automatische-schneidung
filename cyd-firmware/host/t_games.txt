@@ -1,0 +1,29 @@
+frames 3
+drag 280 140 40 140 8
+frames 10
+tap 120 100
+frames 3
+shot snake0
+tap 160 160
+frames 30
+drag 100 100 100 200 4
+frames 20
+shot snake1
+tap 18 18
+tap 120 180
+frames 3
+tap 60 70
+frames 20
+tap 120 140
+frames 5
+shot ttt
+tap 18 18
+tap 200 180
+frames 3
+shot quiz0
+tap 80 90
+frames 3
+shot quiz1
+tap 80 140
+frames 5
+shot quiz2

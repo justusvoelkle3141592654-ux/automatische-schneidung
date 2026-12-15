@@ -1,0 +1,5 @@
+frames 5
+shot home1
+drag 280 140 40 140 8
+frames 15
+shot home2
