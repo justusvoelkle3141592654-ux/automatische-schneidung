@@ -100,7 +100,7 @@ public:
                 ui::weatherIcon(g, code, day, (float)(rx - w - 20), 24.f, 30.f, core::now);
                 rx -= w + 44;
             }
-            bool on = plat::wifiState() == plat::WIFI_CONNECTED;
+            bool on = plat::wifiState() == plat::NET_CONNECTED;
             ui::wifiIcon(g, rx - 8, 32, on ? col::TEXT : col::DIM, on ? 3 : 0);
         }
         // Kacheln beider Seiten (verschoben um 'slide')

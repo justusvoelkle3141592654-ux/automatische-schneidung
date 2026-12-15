@@ -111,7 +111,7 @@ public:
         if (list.empty()) list = parse(nullptr, BUILTIN, stand);
         animStart = core::now;
         sc.reset();
-        if (!onlineTried && plat::wifiState() == plat::WIFI_CONNECTED && !plat::backgroundBusy()) {
+        if (!onlineTried && plat::wifiState() == plat::NET_CONNECTED && !plat::backgroundBusy()) {
             onlineTried = true;
             liveState = 1;
             plat::runInBackground([this]() {

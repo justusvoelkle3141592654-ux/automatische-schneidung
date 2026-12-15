@@ -97,7 +97,7 @@ public:
 
     void reload() {
         if (plat::backgroundBusy()) return;
-        if (plat::wifiState() != plat::WIFI_CONNECTED) { state = 3; return; }
+        if (plat::wifiState() != plat::NET_CONNECTED) { state = 3; return; }
         for (auto& a : arts) free(a.thumb);
         arts.clear();
         sc.reset();
@@ -297,7 +297,7 @@ public:
             ui::spinner(g, SCR_W / 2, 140, 14, col::ACCENT);
             g.text(SCR_W / 2, 166, "Lade Nachrichten ...", F_BODY, col::MUTE, AL_CENTER);
         } else if (state == 3 && arts.empty()) {
-            if (plat::wifiState() != plat::WIFI_CONNECTED)
+            if (plat::wifiState() != plat::NET_CONNECTED)
                 ui::emptyState(g, "Kein WLAN", "Verbinde den CYD unter Einstellungen → WLAN mit dem Internet.", 110);
             else
                 ui::emptyState(g, "Laden fehlgeschlagen", "Tippe hier, um es noch einmal zu versuchen.", 110);

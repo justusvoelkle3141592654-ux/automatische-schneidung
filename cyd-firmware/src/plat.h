@@ -45,7 +45,7 @@ bool timeValid();
 void localTime(struct tm& out);
 
 // ── WLAN
-enum WifiState { WIFI_OFF, WIFI_CONNECTING, WIFI_CONNECTED, WIFI_FAILED };
+enum WifiState { NET_OFF, NET_CONNECTING, NET_CONNECTED, NET_FAILED };
 WifiState wifiState();
 std::string wifiSsid();
 std::string wifiIp();

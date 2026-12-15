@@ -32,7 +32,7 @@ class Fuel : public App {
     void load() {
         std::string key = plat::getStr("tkkey", "");
         if (key.empty()) { state = 4; return; }
-        if (plat::wifiState() != plat::WIFI_CONNECTED || plat::backgroundBusy()) { if (st.empty()) state = 3; return; }
+        if (plat::wifiState() != plat::NET_CONNECTED || plat::backgroundBusy()) { if (st.empty()) state = 3; return; }
         state = 1;
         std::string lat = plat::getStr("lat", "50.9224"), lon = plat::getStr("lon", "6.3583");
         std::string url = "https://creativecommons.tankerkoenig.de/json/list.php?lat=" + lat + "&lng=" + lon +
@@ -132,7 +132,7 @@ public:
                 g.text(SCR_W / 2, 166, "Lade Preise ...", F_BODY, col::MUTE, AL_CENTER);
             } else {
                 std::string sub = err.empty() ? "Tippe hier, um es erneut zu versuchen." : err;
-                if (plat::wifiState() != plat::WIFI_CONNECTED) sub = "Verbinde den CYD zuerst mit dem WLAN.";
+                if (plat::wifiState() != plat::NET_CONNECTED) sub = "Verbinde den CYD zuerst mit dem WLAN.";
                 ui::emptyState(g, "Keine Preise", sub.c_str(), 110);
             }
             return;

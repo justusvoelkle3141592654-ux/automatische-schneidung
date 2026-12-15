@@ -59,7 +59,7 @@ void localTime(struct tm& t) {
     t.tm_year = 126; t.tm_mon = 11; t.tm_mday = 15; t.tm_wday = 2;
     t.tm_hour = (s / 3600) % 24; t.tm_min = (s / 60) % 60; t.tm_sec = s % 60;
 }
-WifiState wifiState() { return g_wifi ? WIFI_CONNECTED : WIFI_OFF; }
+WifiState wifiState() { return g_wifi ? NET_CONNECTED : NET_OFF; }
 std::string wifiSsid() { return g_wifi ? "FRITZ!Box 7590" : ""; }
 std::string wifiIp() { return g_wifi ? "192.168.178.42" : ""; }
 int wifiRssi() { return -58; }

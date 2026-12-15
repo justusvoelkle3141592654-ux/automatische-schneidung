@@ -49,7 +49,7 @@ static SemaphoreHandle_t mtx;
 static QueueHandle_t jobQ;
 static volatile bool busy = false;
 
-static plat::WifiState wstate = plat::WIFI_OFF;
+static plat::WifiState wstate = plat::NET_OFF;
 static uint32_t wConnStart = 0;
 static bool portal = false;
 static bool serverStarted = false;
@@ -103,7 +103,7 @@ void begin() {
     if (!ss.empty()) {
         WiFi.mode(WIFI_STA);
         WiFi.begin(ss.c_str(), pw.c_str());
-        wstate = WIFI_CONNECTING;
+        wstate = NET_CONNECTING;
         wConnStart = ::millis();
     }
 }
@@ -205,7 +205,7 @@ void wifiConnect(const std::string& ssid, const std::string& pass) {
     WiFi.mode(portal ? WIFI_AP_STA : WIFI_STA);
     WiFi.disconnect();
     WiFi.begin(ssid.c_str(), pass.c_str());
-    wstate = WIFI_CONNECTING;
+    wstate = NET_CONNECTING;
     wConnStart = ::millis();
 }
 
@@ -227,9 +227,9 @@ void wifiStopPortal() {
 bool wifiPortalActive() { return portal; }
 
 void serviceNetwork() {
-    if (wstate == WIFI_CONNECTING) {
+    if (wstate == NET_CONNECTING) {
         if (WiFi.status() == WL_CONNECTED) {
-            wstate = WIFI_CONNECTED;
+            wstate = NET_CONNECTED;
             core::invalidate();
             if (!ntpStarted) {
                 ntpStarted = true;
@@ -239,15 +239,15 @@ void serviceNetwork() {
             MDNS.addService("http", "tcp", 80);
             setupWeb();
         } else if (::millis() - wConnStart > 20000) {
-            wstate = WIFI_FAILED;
+            wstate = NET_FAILED;
             core::invalidate();
         }
-    } else if (wstate == WIFI_CONNECTED && WiFi.status() != WL_CONNECTED) {
-        wstate = WIFI_CONNECTING;  // WLAN-Treiber verbindet selbst neu
+    } else if (wstate == NET_CONNECTED && WiFi.status() != WL_CONNECTED) {
+        wstate = NET_CONNECTING;  // WLAN-Treiber verbindet selbst neu
         wConnStart = ::millis();
-    } else if (wstate == WIFI_FAILED && ::millis() - wConnStart > 60000 && !getStr("wssid", "").empty()) {
+    } else if (wstate == NET_FAILED && ::millis() - wConnStart > 60000 && !getStr("wssid", "").empty()) {
         WiFi.reconnect();
-        wstate = WIFI_CONNECTING;
+        wstate = NET_CONNECTING;
         wConnStart = ::millis();
     }
     if (portal) dns.processNextRequest();

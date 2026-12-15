@@ -97,7 +97,7 @@ void fetch() {
 }
 
 void startFetch() {
-    if (plat::backgroundBusy() || plat::wifiState() != plat::WIFI_CONNECTED) return;
+    if (plat::backgroundBusy() || plat::wifiState() != plat::NET_CONNECTED) return;
     state = 1;
     plat::runInBackground(fetch);
 }
@@ -270,7 +270,7 @@ public:
             if (state == 1) {
                 ui::spinner(g, SCR_W / 2, 140, 14, col::ACCENT);
                 g.text(SCR_W / 2, 166, "Lade Wetter ...", F_BODY, col::MUTE, AL_CENTER);
-            } else if (plat::wifiState() != plat::WIFI_CONNECTED) {
+            } else if (plat::wifiState() != plat::NET_CONNECTED) {
                 ui::emptyState(g, "Kein WLAN", "Verbinde den CYD unter Einstellungen → WLAN mit dem Internet.", 110);
             } else {
                 ui::emptyState(g, "Keine Wetterdaten", "Tippe hier, um es erneut zu versuchen.", 110);
@@ -304,7 +304,7 @@ bool apps::weatherSummary(int& t, int& c, bool& d) {
     static uint32_t lastTry = 0;
     // im Hintergrund alle 15 min aktualisieren (auch fuer den Startbildschirm)
     if ((!data.ok || core::now - data.at > 15 * 60000) && core::now - lastTry > 60000 &&
-        plat::wifiState() == plat::WIFI_CONNECTED && !plat::backgroundBusy()) {
+        plat::wifiState() == plat::NET_CONNECTED && !plat::backgroundBusy()) {
         lastTry = core::now;
         startFetch();
     }

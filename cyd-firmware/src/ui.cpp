@@ -28,11 +28,11 @@ void statusIcons(Gfx& g, int rightX, int y) {
     std::string t = clockStr();
     int w = g.text(rightX, y, t, F_BODYB, col::TEXT, AL_RIGHT);
     int bars = 0;
-    if (plat::wifiState() == plat::WIFI_CONNECTED) {
+    if (plat::wifiState() == plat::NET_CONNECTED) {
         int r = plat::wifiRssi();
         bars = r > -60 ? 3 : (r > -72 ? 2 : 1);
     }
-    wifiIcon(g, rightX - w - 14, y + 12, plat::wifiState() == plat::WIFI_CONNECTED ? col::TEXT : col::DIM, bars);
+    wifiIcon(g, rightX - w - 14, y + 12, plat::wifiState() == plat::NET_CONNECTED ? col::TEXT : col::DIM, bars);
 }
 
 void header(Gfx& g, const char* title, bool back, uint16_t accent) {

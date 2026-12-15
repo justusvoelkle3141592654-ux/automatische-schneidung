@@ -85,7 +85,7 @@ public:
         sc.reset();
     }
     void leave() override {
-        if (plat::wifiPortalActive() && plat::wifiState() == plat::WIFI_CONNECTED) plat::wifiStopPortal();
+        if (plat::wifiPortalActive() && plat::wifiState() == plat::NET_CONNECTED) plat::wifiStopPortal();
     }
     bool animated() override { return view == 1 || sc.tick(); }
 
@@ -110,10 +110,10 @@ public:
         g.text(24, y + 106, "3. WLAN wählen, Passwort eingeben", F_BODY, col::MUTE);
         int sy = 188;
         plat::WifiState st = plat::wifiState();
-        if (st == plat::WIFI_CONNECTING) {
+        if (st == plat::NET_CONNECTING) {
             ui::spinner(g, 26, sy + 14, 8, col::ACCENT);
             g.text(44, sy + 6, "Verbinde ...", F_BODYB, col::TEXT);
-        } else if (st == plat::WIFI_CONNECTED) {
+        } else if (st == plat::NET_CONNECTED) {
             g.fillCircle(26, (float)sy + 14, 8, col::GOOD);
             ui::icon(g, ui::IC_CHECK, 26, (float)sy + 14, 12, col::WHITE);
             std::string s = "Verbunden: " + plat::wifiSsid();
@@ -131,7 +131,7 @@ public:
         ui::header(g, "Einstellungen");
         g.setClip(0, ui::HEADER_H, SCR_W, SCR_H - ui::HEADER_H);
         int y = 46 - (int)sc.offset;
-        std::string w = plat::wifiState() == plat::WIFI_CONNECTED ? plat::wifiSsid() + " · " + plat::wifiIp() : std::string("Nicht verbunden");
+        std::string w = plat::wifiState() == plat::NET_CONNECTED ? plat::wifiSsid() + " · " + plat::wifiIp() : std::string("Nicht verbunden");
         row(g, y, "WLAN", w.c_str());
         y += 52;
         // Helligkeit mit Schieberegler
@@ -149,7 +149,7 @@ public:
         y += 52;
         row(g, y, "Touch neu kalibrieren", "Falls Tipps daneben landen");
         y += 52;
-        std::string b = plat::wifiState() == plat::WIFI_CONNECTED ? "http://" + plat::wifiIp() + "  (oder cyd.local)" : std::string("erst WLAN verbinden");
+        std::string b = plat::wifiState() == plat::NET_CONNECTED ? "http://" + plat::wifiIp() + "  (oder cyd.local)" : std::string("erst WLAN verbinden");
         row(g, y, "Im Browser einstellen", b.c_str(), " ");
         y += 52;
         char info[64];
