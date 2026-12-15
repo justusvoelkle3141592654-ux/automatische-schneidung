@@ -105,6 +105,8 @@ static std::string fixtureFor(const std::string& url) {
         {"russianwarship", "rwr.json"},
         {"kriege.json", "kriege.json"},
         {"tankerkoenig", "fuel.json"},
+        {"videos/list.json", "videos.json"},
+        {".mjpeg", "video.mjpeg"},
         {"thumb", "thumb.jpg"},
         {".jpg", "image.jpg"},
         {"wsrv.nl", "image.jpg"},

@@ -46,16 +46,16 @@ int outFunc(JDEC* jd, void* bitmap, JRECT* r) {
 }
 }  // namespace
 
-uint16_t* jpegDecodeCover(const uint8_t* data, size_t len, int tw, int th) {
-    if (!data || len < 4 || data[0] != 0xFF || data[1] != 0xD8) return nullptr;
-    void* work = malloc(4096);
-    if (!work) return nullptr;
+static bool decode(const uint8_t* data, size_t len, uint16_t* out, int tw, int th) {
+    if (!data || len < 4 || data[0] != 0xFF || data[1] != 0xD8) return false;
+    void* work = malloc(4096);  // pro Aufruf: wird aus mehreren Tasks genutzt
+    if (!work) return false;
     Ctx c;
     memset(&c, 0, sizeof c);
     c.data = data; c.len = len; c.tw = tw; c.th = th;
     JDEC jd;
     JRESULT res = jd_prepare(&jd, inFunc, work, 4096, &c);
-    if (res != JDR_OK) { free(work); return nullptr; }
+    if (res != JDR_OK) { free(work); return false; }
     // groesstmoegliche Verkleinerung, die noch >= Zielgroesse ist
     int scale = 0;
     while (scale < 3 && (int)(jd.width >> (scale + 1)) >= tw && (int)(jd.height >> (scale + 1)) >= th) scale++;
@@ -73,11 +73,20 @@ uint16_t* jpegDecodeCover(const uint8_t* data, size_t len, int tw, int th) {
     if (c.cropH < 1) c.cropH = 1;
     c.cropX = (c.dw - c.cropW) / 2;
     c.cropY = (c.dh - c.cropH) / 2;
-    c.out = (uint16_t*)malloc((size_t)tw * th * 2);
-    if (!c.out) { free(work); return nullptr; }
-    memset(c.out, 0, (size_t)tw * th * 2);
+    c.out = out;
     res = jd_decomp(&jd, outFunc, (uint8_t)scale);
     free(work);
-    if (res != JDR_OK) { free(c.out); return nullptr; }
-    return c.out;
+    return res == JDR_OK;
+}
+
+bool jpegDecodeInto(const uint8_t* data, size_t len, uint16_t* out, int tw, int th) {
+    return decode(data, len, out, tw, th);
+}
+
+uint16_t* jpegDecodeCover(const uint8_t* data, size_t len, int tw, int th) {
+    uint16_t* out = (uint16_t*)malloc((size_t)tw * th * 2);
+    if (!out) return nullptr;
+    memset(out, 0, (size_t)tw * th * 2);
+    if (!decode(data, len, out, tw, th)) { free(out); return nullptr; }
+    return out;
 }

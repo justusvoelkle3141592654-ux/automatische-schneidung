@@ -48,6 +48,16 @@ jobs:
           echo "Kopierte Dateien:"
           ls -lh web/firmware/
 
+      - name: Eigene Videos umwandeln
+        run: |
+          if ls videos/*.{mp4,mov,webm,mkv,avi,MP4,MOV} >/dev/null 2>&1; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+            pip install pillow
+            python3 cyd-firmware/tools/make_videos.py eigene videos web/videos
+          else
+            echo "Keine eigenen Videos im Ordner videos/"
+          fi
+
       - name: Auf GitHub Pages deployen
         uses: peaceiris/actions-gh-pages@v4
         with:

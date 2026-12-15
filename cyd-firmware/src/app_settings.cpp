@@ -153,7 +153,7 @@ public:
         row(g, y, "Im Browser einstellen", b.c_str(), " ");
         y += 52;
         char info[64];
-        snprintf(info, sizeof info, "Version 6.0 · freier Speicher %u KB", (unsigned)(plat::freeHeap() / 1024));
+        snprintf(info, sizeof info, "Version 6.1 · freier Speicher %u KB", (unsigned)(plat::freeHeap() / 1024));
         row(g, y, "Über dieses Gerät", info, " ");
         y += 52;
         sc.contentH = y + (int)sc.offset - 46;

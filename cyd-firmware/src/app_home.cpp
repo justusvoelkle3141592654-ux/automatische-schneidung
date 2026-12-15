@@ -31,6 +31,7 @@ const Tile PAGES[2][8] = {  // Seite 2 hat 7 Apps
         {"Himmelsflug", ui::IC_FLY, rgb(120, 210, 255), rgb(60, 140, 240), apps::fly},
         {"TicTacToe", ui::IC_TTT, rgb(190, 110, 255), rgb(120, 60, 220), apps::ttt},
         {"Quiz", ui::IC_QUIZ, rgb(255, 140, 90), rgb(230, 80, 60), apps::quiz},
+        {"Videos", ui::IC_VIDEO, rgb(255, 90, 140), rgb(190, 40, 120), apps::videos},
         {"Einstellungen", ui::IC_SETTINGS, rgb(130, 140, 165), rgb(80, 88, 112), apps::settings},
     }};
 
