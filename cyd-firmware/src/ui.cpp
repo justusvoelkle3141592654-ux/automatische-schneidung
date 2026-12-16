@@ -239,6 +239,31 @@ void icon(Gfx& g, IconId id, float cx, float cy, float s, uint16_t c) {
             }
             g.ring(cx, cy, 7.5f * u, 3.2f * u, c);
             break;
+        case IC_2048: {
+            int b = (int)(8.5f * u), gp = (int)(1.5f * u) + 1;
+            int x0 = (int)(cx - b - gp / 2.f), y0 = (int)(cy - b - gp / 2.f);
+            g.fillRoundRect(x0, y0, b, b, 2, c);
+            g.fillRoundRect(x0 + b + gp, y0, b, b, 2, rgb(255, 220, 120));
+            g.fillRoundRect(x0, y0 + b + gp, b, b, 2, rgb(255, 220, 120));
+            g.fillRoundRect(x0 + b + gp, y0 + b + gp, b, b, 2, c);
+            break;
+        }
+        case IC_SUDOKU:
+            g.roundRect((int)(cx - 9 * u), (int)(cy - 9 * u), (int)(18 * u), (int)(18 * u), (int)(2 * u), c, (int)(1.8f * u + 0.5f));
+            g.line(P(9, 4), P(9, 20), lw * 0.7f, c);
+            g.line(P(15, 4), P(15, 20), lw * 0.7f, c);
+            g.line(P(4, 9), P(20, 9), lw * 0.7f, c);
+            g.line(P(4, 15), P(20, 15), lw * 0.7f, c);
+            g.fillCircle(P(6.5f, 6.5f), 1.4f * u, c);
+            g.fillCircle(P(12, 12), 1.4f * u, c);
+            g.fillCircle(P(17.5f, 17.5f), 1.4f * u, c);
+            break;
+        case IC_DICE:
+            g.roundRect((int)(cx - 9 * u), (int)(cy - 9 * u), (int)(18 * u), (int)(18 * u), (int)(4 * u), c, (int)(1.8f * u + 0.5f));
+            g.fillCircle(P(8, 8), 1.8f * u, c);
+            g.fillCircle(P(12, 12), 1.8f * u, c);
+            g.fillCircle(P(16, 16), 1.8f * u, c);
+            break;
         case IC_BACK:
             g.line(P(15, 5), P(8, 12), lw * 1.2f, c);
             g.line(P(8, 12), P(15, 19), lw * 1.2f, c);

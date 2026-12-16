@@ -24,6 +24,9 @@ App* blocks();
 App* fly();
 App* ttt();
 App* quiz();
+App* game2048();
+App* sudoku();
+App* dice();
 App* settings();
 void startNightClock();  // Nachtuhr anzeigen (zurueck per Beruehrung)
 App* calibration();

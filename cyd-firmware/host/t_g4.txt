@@ -1,0 +1,36 @@
+frames 3
+go snake
+tap 160 186
+frames 60
+shot l_snake_hidden
+rot 1
+go snake
+frames 3
+shot p_snake_menu
+tap 120 220
+frames 60
+shot p_snake
+go blocks
+tap 120 220
+frames 60
+shot p_blocks
+go ttt
+frames 3
+shot p_ttt_menu
+go 2048
+tap 120 220
+frames 60
+shot p_2048
+go sudoku
+tap 120 220
+frames 60
+tap 100 100
+frames 3
+shot p_sudoku
+go dice
+tap 120 160
+frames 30
+shot p_dice
+go quiz
+frames 3
+shot p_quiz

@@ -1,0 +1,74 @@
+frames 3
+go snake
+frames 5
+shot n_snake_menu
+tap 160 186
+frames 10
+shot n_snake_play
+frames 80
+shot n_snake_hidden
+tap 17 16
+frames 5
+shot n_snake_pause
+go ttt
+frames 5
+shot n_ttt_menu
+tap 160 200
+frames 5
+tap 160 120
+frames 30
+shot n_ttt_play
+go quiz
+frames 3
+shot n_quiz_menu
+go 2048
+frames 3
+shot n_2048_menu
+tap 160 186
+frames 3
+drag 100 120 250 120 6
+frames 10
+drag 160 60 160 200 6
+frames 10
+shot n_2048
+go sudoku
+frames 3
+tap 160 186
+frames 70
+tap 40 40
+frames 3
+shot n_sudoku
+go blocks
+frames 3
+tap 160 186
+frames 80
+shot n_blocks
+go maze
+frames 3
+tap 160 186
+frames 80
+shot n_maze
+go fly
+frames 3
+tap 160 186
+frames 5
+tap 160 120
+frames 10
+shot n_fly
+go dice
+frames 3
+tap 160 140
+frames 10
+shot n_dice_roll
+frames 30
+shot n_dice
+tap 160 57
+frames 3
+tap 160 150
+frames 12
+shot n_coin_roll
+frames 30
+shot n_coin
+tap 240 57
+frames 3
+shot n_num

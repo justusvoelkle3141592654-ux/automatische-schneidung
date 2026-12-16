@@ -27,8 +27,8 @@ const char* MAZE[16] = {
     "##########################",
 };
 
-class Maze : public App {
-    static const int T = 12, W = 26, H = 16, X0 = 4, Y0 = 42;
+class Maze : public GameBase {
+    static const int T = 12, W = 26, H = 16, X0 = 4, Y0 = 24;
     char grid[H][W + 1];
     struct Actor {
         float x, y;  // Pixel (Mitte), relativ zum Feld
@@ -39,8 +39,9 @@ class Maze : public App {
         bool eaten;
     };
     Actor pl, en[3];
-    int dotsLeft = 0, score = 0, best = 0, lives = 3, level = 1;
-    int mode = 0;  // 0 bereit, 1 laeuft, 2 vorbei, 3 Treffer-Pause, 4 Level geschafft
+    int dotsLeft = 0, lives = 3, level = 1;
+    int mode = 1;  // 1 laeuft, 3 Treffer-Pause, 4 Level geschafft
+    int nEn() const { return diff == 0 ? 2 : 3; }
     uint32_t frightUntil = 0, pauseUntil = 0, startT = 0;
     int eatChain = 0;
     bool swiped = false;
@@ -60,12 +61,13 @@ class Maze : public App {
         pl.x = pl.homeX * T + T / 2.f;
         pl.dir = pl.want = 2;
         pl.speed = 1.45f + level * 0.08f;
+        const float es[3] = {1.0f, 1.2f, 1.42f};
         int ex[3] = {11, 14, 12}, ey[3] = {7, 7, 9};
         for (int i = 0; i < 3; i++) {
             en[i].x = ex[i] * T + T / 2.f; en[i].y = ey[i] * T + T / 2.f;
             en[i].homeX = ex[i]; en[i].homeY = ey[i];
             en[i].dir = i == 1 ? 0 : 2;
-            en[i].speed = 1.2f + level * 0.08f;
+            en[i].speed = es[diff] + level * 0.08f;
             en[i].releaseAt = core::now + 1500 + i * 2500;
             en[i].eaten = false;
         }
@@ -83,7 +85,7 @@ class Maze : public App {
         }
         resetActors();
     }
-    void newGame() { score = 0; lives = 3; level = 1; newLevel(); }
+    void newGame() override { const int lv[3] = {4, 3, 2}; score = 0; lives = lv[diff]; level = 1; mode = 1; startT = core::now; newLevel(); }
 
     bool atCenter(const Actor& a) const {
         float cx = tileOf(a.x) * T + T / 2.f, cy = tileOf(a.y) * T + T / 2.f;
@@ -110,7 +112,7 @@ class Maze : public App {
             if (c == '.') { c = ' '; score += 10; dotsLeft--; if (dotsLeft % 4 == 0) apps::beep(1900, 8); }
             else if (c == 'o') {
                 c = ' '; score += 50; dotsLeft--;
-                frightUntil = core::now + (uint32_t)(7000 - level * 500 > 2500 ? 7000 - level * 500 : 2500);
+                { const int fb[3] = {8500, 7000, 5000}; int fm = fb[diff] - level * 500; frightUntil = core::now + (uint32_t)(fm > 2000 ? fm : 2000); }
                 eatChain = 0;
                 apps::beep(700, 120);
             }
@@ -151,25 +153,28 @@ class Maze : public App {
         advance(e, sp);
     }
 
-public:
-    const char* name() override { return "Labyrinth"; }
-    void enter() override { best = loadBest("mzbest"); newGame(); mode = 0; }
-    bool animated() override { return true; }
-    void tick() override {
+protected:
+    const char* title() override { return "Labyrinth"; }
+    const char* key() override { return "mz"; }
+    const char* intro() override { return "Sammle alle Punkte und meide die Viren. Große Punkte machen sie harmlos."; }
+    void playTick() override {
         if (mode == 3 || mode == 4) {
             if (core::now >= pauseUntil) {
                 if (mode == 4) { level++; newLevel(); }
-                else if (lives <= 0) { mode = 2; if (score > best) { best = score; saveBest("mzbest", best); } return; }
+                else if (lives <= 0) {
+                    char b[40];
+                    snprintf(b, sizeof b, "%d Punkte · Level %d", score, level);
+                    gameOver("Spiel vorbei", b);
+                    return;
+                }
                 else resetActors();
                 mode = 1;
             }
             return;
         }
-        if (mode != 1) return;
         stepPlayer();
-        for (int i = 0; i < 3; i++) stepEnemy(i);
-        // Kollisionen
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < nEn(); i++) stepEnemy(i);
+        for (int i = 0; i < nEn(); i++) {
             Actor& e = en[i];
             float dx = e.x - pl.x, dy = e.y - pl.y;
             if (fabsf(dx) > W * T / 2) dx = W * T - fabsf(dx);
@@ -232,11 +237,16 @@ public:
         g.line(cx, cy - 6 + bob, cx + 2, cy - 9 + bob, 1.2f, rgb(60, 230, 230));
     }
 
-    void draw(Gfx& g) override {
-        game::header(g, "Labyrinth", score, best);
-        // Leben
-        if (g.visible(0, 0, SCR_W, 36))
-            for (int i = 0; i < lives; i++) g.fillRoundRect(118 + i * 12, 14, 9, 9, 3, rgb(60, 230, 230));
+    void drawGame(Gfx& g) override {
+        g.gradientV(0, 0, SCR_W, SCR_H, rgb(14, 12, 40), rgb(6, 6, 18));
+        // Leben und Level unten
+        if (g.visible(0, Y0 + H * T, SCR_W, SCR_H - Y0 - H * T)) {
+            int ly = Y0 + H * T + 6;
+            for (int i = 0; i < lives; i++) g.fillRoundRect(10 + i * 14, ly + 2, 10, 10, 3, rgb(60, 230, 230));
+            char lb[16];
+            snprintf(lb, sizeof lb, "Level %d", level);
+            g.text(SCR_W - 10, ly, lb, F_SMALL, col::MUTE, AL_RIGHT);
+        }
         int y0 = (g.bandY - Y0) / T - 1, y1 = (g.bandY + BAND_H - Y0) / T + 1;
         if (y0 < 0) y0 = 0;
         if (y1 > H - 1) y1 = H - 1;
@@ -252,29 +262,18 @@ public:
                 }
             }
         g.setClip(X0, Y0, W * T, H * T);
-        for (int i = 0; i < 3; i++) drawEnemy(g, en[i], i);
+        for (int i = 0; i < nEn(); i++) drawEnemy(g, en[i], i);
         if (!(mode == 3 && (core::now / 150) % 2)) drawPlayer(g);
         g.resetClip();
-        if (mode == 0) overlay(g, "Labyrinth", "Sammle alle Punkte, meide die Viren!", "Start");
-        if (mode == 2) {
-            char b[40];
-            snprintf(b, sizeof b, "%d Punkte · Level %d", score, level);
-            overlay(g, "Spiel vorbei", b, "Nochmal");
-        }
         if (mode == 4) {
             char b[24];
             snprintf(b, sizeof b, "Level %d geschafft!", level);
-            g.fillRoundRect(80, 112, 160, 34, 10, col::CARD);
+            ui::glass(g, 80, 112, 160, 34, 10, 220);
             g.text(SCR_W / 2, 120, b, F_BODYB, col::GOOD, AL_CENTER);
         }
     }
 
-    void onTouch(const TouchEv& e) override {
-        if (ui::backHit(e)) { core::home(); return; }
-        if (mode == 0 || mode == 2) {
-            if (overlayHit(e)) { if (mode == 2) newGame(); mode = 1; startT = core::now; }
-            return;
-        }
+    void touchGame(const TouchEv& e) override {
         if (e.type == TouchEv::DOWN) swiped = false;
         if (e.type == TouchEv::MOVE && !swiped) {
             int d = swipeDir(e, 14);
@@ -285,6 +284,9 @@ public:
             pl.want = fabsf(dx) > fabsf(dy) ? (dx > 0 ? 0 : 2) : (dy > 0 ? 1 : 3);
         }
     }
+
+public:
+    const char* name() override { return "Labyrinth"; }
 };
 Maze mazeInst;
 
@@ -296,15 +298,34 @@ const uint8_t SHAPES[7][4][4] = {
 const uint16_t PCOL[7] = {rgb(0, 210, 230), rgb(70, 110, 255), rgb(255, 150, 40), rgb(255, 210, 50),
                           rgb(70, 210, 110), rgb(180, 90, 255), rgb(255, 80, 90)};
 
-class Blocks : public App {
-    static const int CW = 10, FW = 10, FH = 20, X0 = 110, Y0 = 38;
+class Blocks : public GameBase {
+    static const int FW = 10, FH = 20;
     uint8_t f[FH][FW];
     int px = 0, py = 0, piece = 0, rot = 0, next = 0;
-    int score = 0, best = 0, lines = 0, level = 1;
-    int fall = 0, mode = 0;  // 0 bereit, 1 laeuft, 2 vorbei
+    int lines = 0, level = 1;
+    int fall = 0;
     int clearRows[4], nClear = 0, clearT = 0;
     int held = -1, holdT = 0;
     int bag[7], bagN = 0;
+
+    // Aufteilung je nach Ausrichtung
+    struct R { int x, y, w, h; };
+    int CW() const { return isPortrait() ? 12 : 11; }
+    int X0() const { return isPortrait() ? 8 : 105; }
+    int Y0() const { return isPortrait() ? 8 : 10; }
+    R nextBox() const { return isPortrait() ? R{138, 36, 94, 60} : R{6, 38, 92, 62}; }
+    R levelBox() const { return isPortrait() ? R{138, 104, 94, 44} : R{6, 108, 92, 44}; }
+    R linesBox() const { return isPortrait() ? R{138, 154, 94, 44} : R{222, 38, 92, 44}; }
+    // 0 links, 1 rechts, 2 schneller fallen, 3 drehen
+    R btn(int k) const {
+        if (isPortrait()) return R{8 + k * 58, 258, 52, 56};
+        switch (k) {
+            case 0: return R{6, 172, 44, 62};
+            case 1: return R{54, 172, 44, 62};
+            case 2: return R{222, 106, 92, 60};
+            default: return R{222, 172, 92, 62};
+        }
+    }
 
     void cells(int p, int r, int* cx, int* cy) const {
         for (int i = 0; i < 4; i++) {
@@ -334,20 +355,22 @@ class Blocks : public App {
         }
         return bag[--bagN];
     }
+    void lose() {
+        apps::beep(200, 400);
+        char s[40];
+        snprintf(s, sizeof s, "%d Punkte · %d Reihen", score, lines);
+        gameOver("Spiel vorbei", s);
+    }
     void spawn() {
         piece = next; next = draw7(); rot = 0; px = 3; py = -1;
-        if (!fits(piece, rot, px, py)) {
-            mode = 2;
-            apps::beep(200, 400);
-            if (score > best) { best = score; saveBest("blbest", best); }
-        }
+        if (!fits(piece, rot, px, py)) lose();
     }
     void lock() {
         int cx[4], cy[4];
         cells(piece, rot, cx, cy);
         for (int i = 0; i < 4; i++) {
             int Y = py + cy[i];
-            if (Y < 0) { mode = 2; if (score > best) { best = score; saveBest("blbest", best); } return; }
+            if (Y < 0) { lose(); return; }
             f[Y][px + cx[i]] = (uint8_t)(piece + 1);
         }
         nClear = 0;
@@ -359,6 +382,7 @@ class Blocks : public App {
         if (nClear) { clearT = 8; apps::beep(1600 + nClear * 200, 120); }
         else { apps::beep(500, 15); spawn(); }
     }
+    int startLevel() const { const int s[3] = {1, 4, 7}; return s[diff]; }
     void removeRows() {
         for (int k = 0; k < nClear; k++) {
             int r = clearRows[k];
@@ -368,7 +392,7 @@ class Blocks : public App {
         const int pts[5] = {0, 100, 300, 500, 800};
         score += pts[nClear] * level;
         lines += nClear;
-        level = 1 + lines / 10;
+        level = startLevel() + lines / 10;
         nClear = 0;
         spawn();
     }
@@ -382,225 +406,234 @@ class Blocks : public App {
         while (fits(piece, rot, px, py + 1)) { py++; score += 2; }
         lock();
     }
-    void newGame() {
+
+    void cell(Gfx& g, int x, int y, uint16_t c, int s) {
+        if (!g.visible(x, y, s, s)) return;
+        g.fillRoundRect(x, y, s - 1, s - 1, 2, lerp565(c, col::BLACK, 1, 3));
+        g.fillRoundRect(x, y, s - 2, s - 2, 2, c);
+        g.fillRect(x + 2, y + 1, s - 6, 2, lerp565(c, col::WHITE, 1, 2));
+    }
+    void ctrl(Gfx& g, int k) {
+        R r = btn(k);
+        if (!g.visible(r.x, r.y, r.w, r.h)) return;
+        bool on = held == k;
+        if (on || k == 3) g.gradRoundRect(r.x, r.y, r.w, r.h, 12, on ? rgb(120, 176, 255) : rgb(98, 156, 255), rgb(60, 104, 230));
+        else ui::glass(g, r.x, r.y, r.w, r.h, 12, 190);
+        float cx = r.x + r.w / 2.f, cy = r.y + r.h / 2.f;
+        uint16_t c = col::WHITE;
+        if (k == 0) g.fillTriangle(cx + 7, cy - 10, cx + 7, cy + 10, cx - 9, cy, c);
+        else if (k == 1) g.fillTriangle(cx - 7, cy - 10, cx - 7, cy + 10, cx + 9, cy, c);
+        else if (k == 2) { g.fillTriangle(cx - 10, cy - 7, cx + 10, cy - 7, cx, cy + 6, c); g.fillRect((int)cx - 9, (int)cy + 9, 18, 3, c); }
+        else { g.arc(cx, cy, 11, 3.5f, 60, 330, c); g.fillTriangle(cx + 3, cy - 18, cx + 13, cy - 12, cx + 3, cy - 6, c); }
+    }
+
+protected:
+    const char* title() override { return "Blocksturz"; }
+    const char* key() override { return "bl"; }
+    const char* intro() override { return "Tippe aufs Feld zum Drehen, nach unten wischen lässt den Stein fallen."; }
+    void newGame() override {
         memset(f, 0, sizeof f);
-        score = 0; lines = 0; level = 1; bagN = 0; nClear = 0;
+        lines = 0; level = startLevel(); bagN = 0; nClear = 0; held = -1; fall = 0;
         next = draw7();
         spawn();
     }
-
-    void cell(Gfx& g, int x, int y, uint16_t c, int s = CW) {
-        g.fillRoundRect(x, y, s - 1, s - 1, 2, c);
-        g.fillRect(x + 2, y + 1, s - 5, 2, lerp565(c, col::WHITE, 1, 2));
-    }
-
-public:
-    const char* name() override { return "Blocksturz"; }
-    void enter() override { best = loadBest("blbest"); newGame(); mode = 0; }
-    bool animated() override { return true; }
-    void tick() override {
-        if (mode != 1) return;
+    void playTick() override {
         if (clearT > 0) { if (--clearT == 0) removeRows(); return; }
-        if (held >= 0 && ++holdT > 6 && holdT % 3 == 0) move(held == 0 ? -1 : 1);
+        if (held >= 0 && held < 2 && ++holdT > 6 && holdT % 3 == 0) move(held == 0 ? -1 : 1);
         int speed = 22 - level * 2;
         if (speed < 3) speed = 3;
-        if (held == 2) speed = 2;  // schneller fallen
+        if (held == 2) speed = 2;
         if (++fall >= speed) {
             fall = 0;
             if (fits(piece, rot, px, py + 1)) py++;
             else lock();
         }
     }
-    void draw(Gfx& g) override {
-        game::header(g, "Blocksturz", score, best);
+    void drawGame(Gfx& g) override {
+        int CWv = CW(), x0 = X0(), y0 = Y0();
+        g.gradientV(0, 0, SCR_W, SCR_H, rgb(18, 22, 50), rgb(8, 10, 24));
         // Feld
-        g.fillRoundRect(X0 - 4, Y0 - 2, FW * CW + 8, FH * CW + 4, 6, rgb(16, 20, 38));
-        for (int x = 1; x < FW; x++) g.vline(X0 + x * CW - 1, Y0, FH * CW, rgb(24, 30, 52));
+        g.fillRoundRectA(x0 - 4, y0 - 4, FW * CWv + 8, FH * CWv + 8, 8, rgb(0, 0, 0), 150);
+        g.alpha = 50;
+        g.roundRect(x0 - 4, y0 - 4, FW * CWv + 8, FH * CWv + 8, 8, col::WHITE);
+        g.alpha = 255;
         for (int y = 0; y < FH; y++) {
-            int yy = Y0 + y * CW;
-            if (!g.visible(X0, yy, FW * CW, CW)) continue;
+            int yy = y0 + y * CWv;
+            if (!g.visible(x0, yy, FW * CWv, CWv)) continue;
+            for (int x = 1; x < FW; x++) g.pixel(x0 + x * CWv - 1, yy + CWv - 1, rgb(50, 60, 96));
             bool clearing = false;
             for (int k = 0; k < nClear; k++) if (clearRows[k] == y) clearing = true;
             for (int x = 0; x < FW; x++)
-                if (f[y][x]) cell(g, X0 + x * CW, yy, clearing && (clearT / 2) % 2 ? col::WHITE : PCOL[f[y][x] - 1]);
+                if (f[y][x]) cell(g, x0 + x * CWv, yy, clearing && (clearT / 2) % 2 ? col::WHITE : PCOL[f[y][x] - 1], CWv);
         }
-        if (mode == 1 && nClear == 0) {
+        if (state != MENU && nClear == 0) {
             int cx[4], cy[4];
             cells(piece, rot, cx, cy);
             int gy = py;
             while (fits(piece, rot, px, gy + 1)) gy++;
             for (int i = 0; i < 4; i++)
-                if (gy + cy[i] >= 0) g.roundRect(X0 + (px + cx[i]) * CW, Y0 + (gy + cy[i]) * CW, CW - 1, CW - 1, 2, lerp565(PCOL[piece], col::BG, 1, 2));
+                if (gy + cy[i] >= 0) g.roundRect(x0 + (px + cx[i]) * CWv, y0 + (gy + cy[i]) * CWv, CWv - 1, CWv - 1, 2, lerp565(PCOL[piece], col::BG, 1, 2));
             for (int i = 0; i < 4; i++)
-                if (py + cy[i] >= 0) cell(g, X0 + (px + cx[i]) * CW, Y0 + (py + cy[i]) * CW, PCOL[piece]);
+                if (py + cy[i] >= 0) cell(g, x0 + (px + cx[i]) * CWv, y0 + (py + cy[i]) * CWv, PCOL[piece], CWv);
         }
-        // linke Seite: Werte + Pfeiltasten
-        char b[16];
-        g.text(10, 44, "Level", F_SMALL, col::MUTE);
-        snprintf(b, sizeof b, "%d", level);
-        g.text(10, 58, b, F_TITLE, col::TEXT);
-        g.text(10, 90, "Reihen", F_SMALL, col::MUTE);
-        snprintf(b, sizeof b, "%d", lines);
-        g.text(10, 104, b, F_TITLE, col::TEXT);
-        for (int k = 0; k < 2; k++) {
-            int bx = 6 + k * 50;
-            g.fillRoundRect(bx, 176, 46, 56, 10, held == k ? col::ACCENT : col::CARD2);
-            float cx = bx + 23.f, cy = 204;
-            if (k == 0) g.fillTriangle(cx + 7, cy - 10, cx + 7, cy + 10, cx - 9, cy, col::TEXT);
-            else g.fillTriangle(cx - 7, cy - 10, cx - 7, cy + 10, cx + 9, cy, col::TEXT);
-        }
-        // rechte Seite: Vorschau + Drehen/Fallen
-        g.text(222, 44, "Nächster", F_SMALL, col::MUTE);
-        g.fillRoundRect(220, 60, 90, 52, 8, col::CARD);
-        {
+        // Vorschau
+        R nb = nextBox();
+        if (g.visible(nb.x, nb.y, nb.w, nb.h)) {
+            g.fillRoundRectA(nb.x, nb.y, nb.w, nb.h, 10, rgb(0, 0, 0), 110);
+            g.text(nb.x + nb.w / 2, nb.y + 4, "Nächster", F_SMALL, col::MUTE, AL_CENTER);
             int cx[4], cy[4];
             cells(next, 0, cx, cy);
             int minx = 9, maxx = 0, miny = 9, maxy = 0;
             for (int i = 0; i < 4; i++) { minx = cx[i] < minx ? cx[i] : minx; maxx = cx[i] > maxx ? cx[i] : maxx; miny = cy[i] < miny ? cy[i] : miny; maxy = cy[i] > maxy ? cy[i] : maxy; }
-            int ox = 265 - (maxx - minx + 1) * 6, oy = 86 - (maxy - miny + 1) * 6;
+            int ox = nb.x + nb.w / 2 - (maxx - minx + 1) * 6, oy = nb.y + 36 - (maxy - miny + 1) * 6;
             for (int i = 0; i < 4; i++) cell(g, ox + (cx[i] - minx) * 12, oy + (cy[i] - miny) * 12, PCOL[next], 12);
         }
-        g.fillRoundRect(220, 120, 90, 50, 10, held == 2 ? col::ACCENT : col::CARD2);
-        g.fillTriangle(255, 136, 275, 136, 265, 150, col::TEXT);
-        g.fillRect(256, 153, 18, 3, col::TEXT);
-        g.fillRoundRect(220, 176, 90, 56, 10, col::ACCENT);
-        g.arc(265, 204, 12, 3.5f, 60, 330, col::WHITE);
-        g.fillTriangle(268, 186, 278, 192, 268, 198, col::WHITE);
-        if (mode == 0) overlay(g, "Blocksturz", "Tippe aufs Feld zum Drehen", "Start");
-        if (mode == 2) {
-            char s[40];
-            snprintf(s, sizeof s, "%d Punkte · %d Reihen", score, lines);
-            overlay(g, "Spiel vorbei", s, "Nochmal");
-        }
+        char b[16];
+        R lb = levelBox();
+        snprintf(b, sizeof b, "%d", level);
+        statBox(g, lb.x, lb.y, lb.w, "Level", b);
+        R rb = linesBox();
+        snprintf(b, sizeof b, "%d", lines);
+        statBox(g, rb.x, rb.y, rb.w, "Reihen", b);
+        for (int k = 0; k < 4; k++) ctrl(g, k);
     }
-    void onTouch(const TouchEv& e) override {
-        if (ui::backHit(e)) { core::home(); return; }
-        if (mode != 1) {
-            if (overlayHit(e)) { if (mode == 2) newGame(); mode = 1; }
-            return;
-        }
+    void touchGame(const TouchEv& e) override {
+        int CWv = CW(), x0 = X0(), y0 = Y0();
         if (e.type == TouchEv::DOWN) {
             holdT = 0;
-            if (hit(e, 6, 170, 46, 66)) { held = 0; move(-1); }
-            else if (hit(e, 56, 170, 46, 66)) { held = 1; move(1); }
-            else if (hit(e, 216, 116, 98, 56)) held = 2;
-            else if (hit(e, 216, 174, 98, 62)) rotate();
+            for (int k = 0; k < 4; k++) {
+                R r = btn(k);
+                if (!hit(e, r.x - 3, r.y - 3, r.w + 6, r.h + 6)) continue;
+                if (k == 0) { held = 0; move(-1); }
+                else if (k == 1) { held = 1; move(1); }
+                else if (k == 2) held = 2;
+                else rotate();
+                return;
+            }
         } else if (e.type == TouchEv::UP) {
-            if (held < 0 && e.x0 >= X0 && e.x0 < X0 + FW * CW && e.dy() > 40) hardDrop();
+            if (held < 0 && e.x0 >= x0 && e.x0 < x0 + FW * CWv && e.dy() > 40) hardDrop();
             held = -1;
-        } else if (e.type == TouchEv::TAP && e.x >= X0 - 4 && e.x < X0 + FW * CW + 4 && e.y > Y0) {
+        } else if (e.type == TouchEv::TAP && held < 0 && e.x >= x0 - 4 && e.x < x0 + FW * CWv + 4 && e.y >= y0 && e.y < y0 + FH * CWv) {
             rotate();
         }
     }
+
+public:
+    const char* name() override { return "Blocksturz"; }
+    bool portraitOK() override { return true; }
 };
 Blocks blocksInst;
 
 // ───────────────────────────────── Himmelsflug
-class Fly : public App {
+class Fly : public GameBase {
     float by = 120, vy = 0;
     struct Col { float x; int gap; bool passed; };
     Col cols[3];
     float speed = 2.4f;
-    int score = 0, best = 0, mode = 0;
     float scroll = 0;
-    const int GROUND = 214, GAP = 84, BX = 80;
+    const int BX = 80;
+    int GROUND() const { return SCR_H - 24; }
+    int GAP() const { const int G[3] = {104, 86, 72}; return G[diff]; }
+    float spacing() const { const float S[3] = {170, 145, 130}; return S[diff]; }
+    int gapY() { return 30 + rnd(GROUND() - GAP() - 60); }
 
-    void reset() {
-        by = 120; vy = 0; score = 0; speed = 2.4f;
-        for (int i = 0; i < 3; i++) { cols[i].x = 340 + i * 140.f; cols[i].gap = 60 + rnd(100); cols[i].passed = false; }
+protected:
+    const char* title() override { return "Himmelsflug"; }
+    const char* key() override { return "fl"; }
+    const char* intro() override { return "Tippen lässt den Vogel steigen. Fliege durch die Lücken."; }
+    void newGame() override {
+        by = 110; vy = -4.5f;
+        const float sp[3] = {2.0f, 2.4f, 2.8f};
+        speed = sp[diff];
+        for (int i = 0; i < 3; i++) { cols[i].x = 360 + i * spacing(); cols[i].gap = gapY(); cols[i].passed = false; }
     }
-
-public:
-    const char* name() override { return "Himmelsflug"; }
-    void enter() override { best = loadBest("flbest"); reset(); mode = 0; }
-    bool animated() override { return true; }
-    void tick() override {
-        scroll += mode == 2 ? 0 : speed;
-        if (mode != 1) return;
+    void playTick() override {
+        scroll += speed;
         vy += 0.42f;
         if (vy > 7) vy = 7;
         by += vy;
+        bool dead = false;
         for (auto& c : cols) {
             c.x -= speed;
-            if (c.x < -40) {
+            if (c.x < -44) {
                 float mx = 0;
                 for (auto& o : cols) mx = o.x > mx ? o.x : mx;
-                c.x = mx + 140; c.gap = 56 + rnd(104); c.passed = false;
+                c.x = mx + spacing(); c.gap = gapY(); c.passed = false;
             }
             if (!c.passed && c.x + 18 < BX) {
                 c.passed = true; score++;
                 apps::beep(1700, 30);
                 if (score % 5 == 0) speed += 0.15f;
             }
-            // Kollision (Kreis gegen Saeule)
-            if (BX + 9 > c.x && BX - 9 < c.x + 36) {
-                if (by - 8 < c.gap || by + 8 > c.gap + GAP) mode = 2;
-            }
+            if (BX + 9 > c.x && BX - 9 < c.x + 36)
+                if (by - 8 < c.gap || by + 8 > c.gap + GAP()) dead = true;
         }
-        if (by > GROUND - 8 || by < 44) mode = 2;
-        if (mode == 2) {
+        if (by > GROUND() - 8 || by < 6) dead = true;
+        if (dead) {
             apps::beep(200, 300);
-            if (score > best) { best = score; saveBest("flbest", best); }
+            char b[32];
+            snprintf(b, sizeof b, "%d Säulen geschafft", score);
+            gameOver("Abgestürzt!", b);
         }
     }
-    void draw(Gfx& g) override {
-        // Himmel (Abendstimmung) mit Parallax-Bergen und Wolken
-        g.gradientV(0, 36, SCR_W, GROUND - 36, rgb(40, 60, 140), rgb(250, 160, 120));
+    void drawGame(Gfx& g) override {
+        int GR = GROUND();
+        if (state == MENU) scroll += 0;  // Standbild im Menue
+        g.gradientV(0, 0, SCR_W, GR, rgb(36, 54, 130), rgb(250, 160, 120));
+        g.fillCircleA(250, 150, 34, rgb(255, 220, 150), 110);
+        g.fillCircle(250, 150, 22, rgb(255, 214, 140));
         for (int i = 0; i < 4; i++) {
             float x = fmodf(i * 110 - scroll * 0.2f, 440) - 60;
             if (x < -60) x += 440;
-            g.fillCircle(x, 70.f + (i % 2) * 22, 14, rgb(255, 225, 215));
-            g.fillCircle(x + 16, 66.f + (i % 2) * 22, 18, rgb(255, 225, 215));
-            g.fillCircle(x + 34, 72.f + (i % 2) * 22, 12, rgb(255, 225, 215));
+            float y = 40.f + (i % 2) * 26;
+            g.alpha = 200;
+            g.fillCircle(x, y + 4, 14, rgb(255, 230, 220));
+            g.fillCircle(x + 16, y, 18, rgb(255, 230, 220));
+            g.fillCircle(x + 34, y + 6, 12, rgb(255, 230, 220));
+            g.alpha = 255;
         }
         for (int i = 0; i < 5; i++) {
             float x = fmodf(i * 90 - scroll * 0.45f, 450);
             if (x < -90) x += 450;
-            float hx[6] = {x - 70, (float)GROUND, x, (float)GROUND - 60 - (i % 3) * 12, x + 70, (float)GROUND};
-            g.fillPoly(hx, 3, rgb(90, 70, 130));
+            float hx[6] = {x - 70, (float)GR, x, (float)GR - 60 - (i % 3) * 14, x + 70, (float)GR};
+            g.fillPoly(hx, 3, rgb(96, 74, 136));
         }
         // Saeulen
+        const int GP = GAP();
+        g.setClip(0, 0, SCR_W, GR);
         for (auto& c : cols) {
             int x = (int)c.x;
-            if (x > SCR_W || x + 36 < 0) continue;
-            g.setClip(0, 36, SCR_W, GROUND - 36);
-            g.gradientH(x, 36, 36, c.gap - 36, rgb(110, 120, 150), rgb(60, 66, 92));
-            g.gradientH(x, c.gap + GAP, 36, GROUND - c.gap - GAP, rgb(110, 120, 150), rgb(60, 66, 92));
-            g.fillRoundRect(x - 4, c.gap - 12, 44, 12, 4, rgb(140, 150, 180));
-            g.fillRoundRect(x - 4, c.gap + GAP, 44, 12, 4, rgb(140, 150, 180));
-            g.resetClip();
+            if (x > SCR_W || x + 40 < 0) continue;
+            g.gradientH(x, 0, 36, c.gap - 4, rgb(120, 214, 140), rgb(40, 130, 80));
+            g.gradientH(x, c.gap + GP + 4, 36, GR - c.gap - GP, rgb(120, 214, 140), rgb(40, 130, 80));
+            g.gradRoundRect(x - 4, c.gap - 14, 44, 14, 4, rgb(150, 236, 160), rgb(60, 160, 96));
+            g.gradRoundRect(x - 4, c.gap + GP, 44, 14, 4, rgb(150, 236, 160), rgb(60, 160, 96));
         }
+        g.resetClip();
         // Boden
-        g.fillRect(0, GROUND, SCR_W, SCR_H - GROUND, rgb(70, 150, 90));
+        g.fillRect(0, GR, SCR_W, SCR_H - GR, rgb(70, 150, 90));
+        g.fillRect(0, GR, SCR_W, 3, rgb(120, 200, 120));
         for (int i = 0; i < 12; i++) {
             float x = fmodf(i * 30 - scroll, 360);
             if (x < -30) x += 360;
-            g.fillRect((int)x, GROUND + 4, 14, 3, rgb(90, 180, 110));
+            g.fillRect((int)x, GR + 8, 14, 3, rgb(90, 180, 110));
         }
-        // Vogel (eigenes Design: runder Kolibri)
+        // Vogel (runder Kolibri)
         float tilt = vy * 0.06f;
+        g.fillCircleA(BX + 2, by + 3, 9, rgb(0, 0, 0), 60);
         g.fillCircle(BX, by, 9, rgb(255, 120, 150));
         float wing = sinf(core::now / 60.f) * 5;
-        g.fillTriangle(BX - 6, by, BX + 2, by - 2, BX - 8, by - 6 - wing, rgb(255, 255, 255));
+        g.fillTriangle(BX - 6, by, BX + 2, by - 2, BX - 8, by - 6 - wing, col::WHITE);
         g.fillCircle(BX + 4, by - 3, 2.6f, col::WHITE);
         g.fillCircle(BX + 5, by - 3 + tilt, 1.3f, col::BLACK);
         g.fillTriangle(BX + 8, by - 1 + tilt * 3, BX + 16, by + 1 + tilt * 4, BX + 8, by + 3 + tilt * 3, rgb(255, 190, 60));
-        game::header(g, "Himmelsflug", score, best);
-        if (mode == 0) overlay(g, "Himmelsflug", "Tippen lässt den Vogel steigen", "Start");
-        if (mode == 2) {
-            char b[32];
-            snprintf(b, sizeof b, "%d Säulen geschafft", score);
-            overlay(g, "Abgestürzt!", b, "Nochmal");
-        }
     }
-    void onTouch(const TouchEv& e) override {
-        if (ui::backHit(e)) { core::home(); return; }
-        if (mode != 1) {
-            if (overlayHit(e)) { if (mode == 2) reset(); mode = 1; vy = -5.5f; }
-            return;
-        }
+    void touchGame(const TouchEv& e) override {
         if (e.type == TouchEv::DOWN) { vy = -5.6f; apps::beep(1100, 15); }
     }
+
+public:
+    const char* name() override { return "Himmelsflug"; }
 };
 Fly flyInst;
 }  // namespace

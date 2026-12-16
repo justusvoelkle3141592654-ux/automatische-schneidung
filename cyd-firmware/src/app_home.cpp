@@ -28,7 +28,10 @@ const Tile TILES[] = {
     {"Blocksturz", ui::IC_BLOCKS, rgb(0, 200, 230), rgb(0, 120, 200), apps::blocks},
     {"Himmelsflug", ui::IC_FLY, rgb(120, 210, 255), rgb(60, 140, 240), apps::fly},
     {"TicTacToe", ui::IC_TTT, rgb(190, 110, 255), rgb(120, 60, 220), apps::ttt},
+    {"2048", ui::IC_2048, rgb(255, 180, 80), rgb(240, 120, 40), apps::game2048},
+    {"Sudoku", ui::IC_SUDOKU, rgb(100, 200, 200), rgb(40, 130, 150), apps::sudoku},
     {"Quiz", ui::IC_QUIZ, rgb(255, 140, 90), rgb(230, 80, 60), apps::quiz},
+    {"Würfel", ui::IC_DICE, rgb(240, 110, 120), rgb(190, 50, 90), apps::dice},
     {"Videos", ui::IC_VIDEO, rgb(255, 90, 140), rgb(190, 40, 120), apps::videos},
     {"Einstellungen", ui::IC_SETTINGS, rgb(130, 140, 165), rgb(80, 88, 112), apps::settings},
 };

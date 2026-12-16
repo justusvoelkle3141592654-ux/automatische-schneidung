@@ -3,6 +3,7 @@
 #include "../src/core.h"
 #include "../src/gfx.h"
 #include "../src/plat.h"
+#include "../src/apps.h"
 #include <stdio.h>
 #include <string.h>
 #include <string>
@@ -73,6 +74,14 @@ int main(int argc, char** argv) {
             char k[64] = {0}, v[128] = {0};
             sscanf(line, "%*s %63s %127s", k, v);
             plat::putStr(k, v);
+        } else if (!strcmp(cmd, "go")) {
+            sscanf(line, "%*s %127s", s);
+            struct { const char* n; App* (*f)(); } L[] = {
+                {"snake", apps::snake}, {"maze", apps::maze}, {"blocks", apps::blocks}, {"fly", apps::fly},
+                {"ttt", apps::ttt}, {"quiz", apps::quiz}, {"2048", apps::game2048}, {"sudoku", apps::sudoku},
+                {"dice", apps::dice}, {"home", apps::home}, {"settings", apps::settings}};
+            for (auto& x : L) if (!strcmp(x.n, s)) core::go(x.f());
+            for (int i = 0; i < 3; i++) core::frame();
         } else if (!strcmp(cmd, "wifi")) {
             sscanf(line, "%*s %d", &a);
             g_wifi = a != 0;
