@@ -4,10 +4,15 @@
 #include "plat.h"
 #include <math.h>
 #include <stdio.h>
+#include <string.h>
+#include <algorithm>
+#include <string>
+#include <vector>
 
 namespace {
 
 struct Tile {
+    const char* key;
     const char* label;
     ui::IconId icon;
     uint16_t c1, c2;
@@ -15,32 +20,57 @@ struct Tile {
 };
 
 const Tile TILES[] = {
-    {"Nachrichten", ui::IC_NEWS, rgb(255, 94, 98), rgb(214, 40, 80), apps::news},
-    {"Wetter", ui::IC_WEATHER, rgb(70, 160, 255), rgb(40, 90, 230), apps::weather},
-    {"Browser", ui::IC_WEB, rgb(80, 200, 255), rgb(40, 110, 220), apps::browser},
-    {"Bahn", ui::IC_TRAIN, rgb(240, 80, 80), rgb(180, 30, 50), apps::bahn},
-    {"Kalender", ui::IC_CAL, rgb(255, 120, 110), rgb(220, 70, 90), apps::calendar},
-    {"Uhr", ui::IC_CLOCK, rgb(80, 220, 170), rgb(20, 160, 130), apps::clock},
-    {"Notizen", ui::IC_NOTES, rgb(255, 214, 80), rgb(240, 160, 30), apps::notes},
-    {"Fußball", ui::IC_BALL, rgb(90, 200, 120), rgb(30, 130, 70), apps::sport},
-    {"Unwetter", ui::IC_ALERT, rgb(255, 196, 70), rgb(240, 130, 30), apps::warn},
-    {"Sprit", ui::IC_FUEL, rgb(255, 170, 60), rgb(240, 110, 30), apps::fuel},
-    {"Kriege", ui::IC_WAR, rgb(120, 130, 160), rgb(70, 78, 110), apps::war},
-    {"Rechner", ui::IC_CALC, rgb(150, 156, 180), rgb(90, 96, 124), apps::calc},
-    {"Bilder", ui::IC_PHOTO, rgb(255, 120, 200), rgb(200, 70, 220), apps::photos},
-    {"Würfel", ui::IC_DICE, rgb(240, 110, 120), rgb(190, 50, 90), apps::dice},
-    {"Videos", ui::IC_VIDEO, rgb(255, 90, 140), rgb(190, 40, 120), apps::videos},
-    {"Einstellungen", ui::IC_SETTINGS, rgb(130, 140, 165), rgb(80, 88, 112), apps::settings},
-    {"Snake", ui::IC_SNAKE, rgb(90, 220, 110), rgb(30, 150, 80), apps::snake},
-    {"Blocksturz", ui::IC_BLOCKS, rgb(0, 200, 230), rgb(0, 120, 200), apps::blocks},
-    {"2048", ui::IC_2048, rgb(255, 180, 80), rgb(240, 120, 40), apps::game2048},
-    {"Sudoku", ui::IC_SUDOKU, rgb(100, 200, 200), rgb(40, 130, 150), apps::sudoku},
-    {"TicTacToe", ui::IC_TTT, rgb(190, 110, 255), rgb(120, 60, 220), apps::ttt},
-    {"Labyrinth", ui::IC_MAZE, rgb(110, 120, 255), rgb(70, 60, 200), apps::maze},
-    {"Himmelsflug", ui::IC_FLY, rgb(120, 210, 255), rgb(60, 140, 240), apps::fly},
-    {"Quiz", ui::IC_QUIZ, rgb(255, 140, 90), rgb(230, 80, 60), apps::quiz},
+    {"news", "Nachrichten", ui::IC_NEWS, rgb(255, 94, 98), rgb(214, 40, 80), apps::news},
+    {"weather", "Wetter", ui::IC_WEATHER, rgb(70, 160, 255), rgb(40, 90, 230), apps::weather},
+    {"browser", "Browser", ui::IC_WEB, rgb(80, 200, 255), rgb(40, 110, 220), apps::browser},
+    {"bahn", "Bahn", ui::IC_TRAIN, rgb(240, 80, 80), rgb(180, 30, 50), apps::bahn},
+    {"cal", "Kalender", ui::IC_CAL, rgb(255, 120, 110), rgb(220, 70, 90), apps::calendar},
+    {"clock", "Uhr", ui::IC_CLOCK, rgb(80, 220, 170), rgb(20, 160, 130), apps::clock},
+    {"notes", "Notizen", ui::IC_NOTES, rgb(255, 214, 80), rgb(240, 160, 30), apps::notes},
+    {"sport", "Fußball", ui::IC_BALL, rgb(90, 200, 120), rgb(30, 130, 70), apps::sport},
+    {"warn", "Unwetter", ui::IC_ALERT, rgb(255, 196, 70), rgb(240, 130, 30), apps::warn},
+    {"fuel", "Sprit", ui::IC_FUEL, rgb(255, 170, 60), rgb(240, 110, 30), apps::fuel},
+    {"war", "Kriege", ui::IC_WAR, rgb(120, 130, 160), rgb(70, 78, 110), apps::war},
+    {"calc", "Rechner", ui::IC_CALC, rgb(150, 156, 180), rgb(90, 96, 124), apps::calc},
+    {"photos", "Bilder", ui::IC_PHOTO, rgb(255, 120, 200), rgb(200, 70, 220), apps::photos},
+    {"dice", "Würfel", ui::IC_DICE, rgb(240, 110, 120), rgb(190, 50, 90), apps::dice},
+    {"videos", "Videos", ui::IC_VIDEO, rgb(255, 90, 140), rgb(190, 40, 120), apps::videos},
+    {"settings", "Einstellungen", ui::IC_SETTINGS, rgb(130, 140, 165), rgb(80, 88, 112), apps::settings},
+    {"snake", "Snake", ui::IC_SNAKE, rgb(90, 220, 110), rgb(30, 150, 80), apps::snake},
+    {"blocks", "Blocksturz", ui::IC_BLOCKS, rgb(0, 200, 230), rgb(0, 120, 200), apps::blocks},
+    {"2048", "2048", ui::IC_2048, rgb(255, 180, 80), rgb(240, 120, 40), apps::game2048},
+    {"sudoku", "Sudoku", ui::IC_SUDOKU, rgb(100, 200, 200), rgb(40, 130, 150), apps::sudoku},
+    {"ttt", "TicTacToe", ui::IC_TTT, rgb(190, 110, 255), rgb(120, 60, 220), apps::ttt},
+    {"maze", "Labyrinth", ui::IC_MAZE, rgb(110, 120, 255), rgb(70, 60, 200), apps::maze},
+    {"fly", "Himmelsflug", ui::IC_FLY, rgb(120, 210, 255), rgb(60, 140, 240), apps::fly},
+    {"quiz", "Quiz", ui::IC_QUIZ, rgb(255, 140, 90), rgb(230, 80, 60), apps::quiz},
 };
-const int NT = sizeof(TILES) / sizeof(TILES[0]);
+const int ALL = sizeof(TILES) / sizeof(TILES[0]);
+
+// Auswahl und Reihenfolge der Kacheln (Einstellung "apps", z.B. "news,weather,bahn")
+std::vector<int> order;
+bool orderDirty = true;
+void buildOrder() {
+    order.clear();
+    std::string a = plat::getStr("apps", "");
+    size_t p = 0;
+    while (p < a.size()) {
+        size_t e = a.find(',', p);
+        if (e == std::string::npos) e = a.size();
+        std::string k = a.substr(p, e - p);
+        for (int i = 0; i < ALL; i++)
+            if (k == TILES[i].key && std::find(order.begin(), order.end(), i) == order.end()) order.push_back(i);
+        p = e + 1;
+    }
+    if (order.empty())
+        for (int i = 0; i < ALL; i++) order.push_back(i);
+    // Einstellungen muessen immer erreichbar sein
+    for (int i = 0; i < ALL; i++)
+        if (!strcmp(TILES[i].key, "settings") && std::find(order.begin(), order.end(), i) == order.end()) order.push_back(i);
+    orderDirty = false;
+}
+int NTiles() { if (orderDirty) buildOrder(); return (int)order.size(); }
+const Tile& tileAt(int k) { return TILES[order[k]]; }
 
 const char* WD[7] = {"Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"};
 const char* MON[12] = {"Januar", "Februar", "März", "April", "Mai", "Juni",
@@ -58,7 +88,7 @@ class Home : public App {
     int cols() const { return isPortrait() ? 3 : 4; }
     int rows() const { return isPortrait() ? 3 : 2; }
     int perPage() const { return cols() * rows(); }
-    int pages() const { return (NT + perPage() - 1) / perPage(); }
+    int pages() const { return (NTiles() + perPage() - 1) / perPage(); }
     int gridY() const { return isPortrait() ? 100 : 66; }
     int rowH() const { return isPortrait() ? 66 : 76; }
     int colW() const { return SCR_W / cols(); }
@@ -85,7 +115,7 @@ public:
         if (pressed >= 0 && core::now - pressedAt > 140) {
             int p = pressed;
             pressed = -1;
-            if (p < NT && TILES[p].target) core::go(TILES[p].target());
+            if (p < NTiles() && tileAt(p).target) core::go(tileAt(p).target());
         }
     }
 
@@ -153,9 +183,9 @@ public:
             if (px <= -SCR_W || px >= SCR_W) continue;
             for (int i = 0; i < pp; i++) {
                 int k = p * pp + i;
-                if (k >= NT) break;
+                if (k >= NTiles()) break;
                 int x = px + (i % c) * colW(), y = gridY() + (i / c) * rowH();
-                drawTile(g, TILES[k], x, y, pressed == k);
+                drawTile(g, tileAt(k), x, y, pressed == k);
             }
         }
         // Seitenpunkte
@@ -199,7 +229,7 @@ public:
                 if (e.y >= gy && e.y < gy + rows() * rowH()) {
                     int c = e.x / colW(), r = (e.y - gy) / rowH();
                     int k = page * perPage() + r * cols() + c;
-                    if (k < NT) { pressed = k; pressedAt = core::now; }
+                    if (k < NTiles()) { pressed = k; pressedAt = core::now; }
                 } else if (e.y > dotsY() - 12) {
                     page = e.x > SCR_W / 2 ? std::min(page + 1, n - 1) : std::max(page - 1, 0);
                     slideTarget = -page * SCR_W;
@@ -258,3 +288,8 @@ void apps::startNightClock() {
     nightInst.back = core::current();
     core::go(&nightInst);
 }
+
+void apps::homeReload() { orderDirty = true; core::invalidate(); }
+int apps::tileCount() { return ALL; }
+const char* apps::tileKey(int i) { return TILES[i].key; }
+const char* apps::tileLabel(int i) { return TILES[i].label; }

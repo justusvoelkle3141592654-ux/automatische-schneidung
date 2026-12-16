@@ -75,7 +75,8 @@ void drawOverlays(Gfx& g);   // Toast, Wecker-Overlay ...
 // ── Bausteine
 namespace ui {
 const int HEADER_H = 36;
-extern bool wallOn;  // Hintergrundbild an/aus
+extern bool wallOn;      // Hintergrundbild an/aus
+extern bool wallCustom;  // eigenes Bild statt Katze (falls hochgeladen)
 void background(Gfx& g, int dim);
 // Text mit leichtem Schatten (gut lesbar auf dem Hintergrundbild)
 void shadowText(Gfx& g, int x, int y, const char* s, const Font& f, uint16_t c, Align al = AL_LEFT);

@@ -7,10 +7,13 @@
 
 namespace ui {
 bool wallOn = true;
+bool wallCustom = false;
 
 void background(Gfx& g, int dim) {
-    if (wallOn) g.wallpaper(isPortrait() ? WALL_PORT : WALL_LAND, dim);
-    else g.gradientV(0, 0, SCR_W, SCR_H, rgb(22, 30, 56), col::BG);
+    if (wallOn) {
+        const uint16_t* c = wallCustom ? plat::customWallpaper(isPortrait()) : nullptr;
+        g.wallpaper(c ? c : (isPortrait() ? WALL_PORT : WALL_LAND), dim);
+    } else g.gradientV(0, 0, SCR_W, SCR_H, rgb(22, 30, 56), col::BG);
 }
 
 void shadowText(Gfx& g, int x, int y, const char* s, const Font& f, uint16_t c, Align al) {

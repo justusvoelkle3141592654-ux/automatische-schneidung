@@ -96,8 +96,11 @@ void fetch() {
     core::invalidate();
 }
 
+bool wantFetch = false;
 void startFetch() {
-    if (plat::backgroundBusy() || plat::wifiState() != plat::NET_CONNECTED) return;
+    if (plat::wifiState() != plat::NET_CONNECTED) return;
+    if (plat::backgroundBusy()) { wantFetch = true; return; }  // spaeter nochmal
+    wantFetch = false;
     state = 1;
     plat::runInBackground(fetch);
 }
@@ -157,6 +160,7 @@ public:
     }
     bool animated() override { return true; }  // Wettersymbole sind animiert
     void tick() override {
+        if (wantFetch && !plat::backgroundBusy()) startFetch();
         if (incomingReady) { takeIncoming(); core::invalidate(); }
     }
 
@@ -334,7 +338,8 @@ bool apps::weatherSummary(int& t, int& c, bool& d) {
     takeIncoming();
     static uint32_t lastTry = 0;
     // im Hintergrund alle 15 min aktualisieren (auch fuer den Startbildschirm)
-    if ((!data.ok || core::now - data.at > 15 * 60000) && core::now - lastTry > 60000 &&
+    if (wantFetch && !plat::backgroundBusy()) startFetch();
+    if ((!data.ok || core::now - data.at > 15 * 60000) && (lastTry == 0 || core::now - lastTry > 60000) &&
         plat::wifiState() == plat::NET_CONNECTED && !plat::backgroundBusy()) {
         lastTry = core::now;
         startFetch();

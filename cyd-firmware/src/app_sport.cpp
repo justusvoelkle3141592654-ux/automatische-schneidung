@@ -44,10 +44,12 @@ class Sport : public App {
 
     int favTeam() const { return plat::getInt("blteam", 0); }
 
+    bool pendingLoad = false;
     void load() {
         if (plat::wifiState() != plat::NET_CONNECTED) { state = 3; return; }
-        if (plat::backgroundBusy()) return;
         state = 1;
+        if (plat::backgroundBusy()) { pendingLoad = true; return; }  // spaeter nochmal (tick)
+        pendingLoad = false;
         int t = tab, d = day, s = season();
         plat::runInBackground([this, t, d, s]() {
             std::vector<Match> mv;
@@ -233,6 +235,7 @@ public:
     }
     bool animated() override { return state == 1 || sc.tick(); }
     void tick() override {
+        if (pendingLoad && !plat::backgroundBusy()) load();
         if (ready) {
             plat::lock();
             if (okIn) {

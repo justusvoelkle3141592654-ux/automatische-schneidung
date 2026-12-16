@@ -134,9 +134,15 @@ public:
         plat::unlock();
     }
 
+    bool pendingReload = false;
     void reload() {
-        if (plat::backgroundBusy()) return;
         if (plat::wifiState() != plat::NET_CONNECTED) { state = 3; return; }
+        if (plat::backgroundBusy()) {  // gerade laeuft noch etwas: gleich nochmal versuchen (tick)
+            pendingReload = true;
+            if (arts.empty()) state = 1;
+            return;
+        }
+        pendingReload = false;
         for (auto& a : arts) free(a.thumb);
         arts.clear();
         sc.reset();
@@ -249,6 +255,10 @@ public:
     }
 
     void tick() override {
+        if (pendingReload) {
+            if (!plat::backgroundBusy()) reload();
+            return;
+        }
         if (incomingReady) {
             plat::lock();
             arts.swap(incoming);

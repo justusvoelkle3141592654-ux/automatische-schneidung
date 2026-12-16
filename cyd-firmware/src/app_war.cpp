@@ -105,12 +105,7 @@ class War : public App {
     std::string incomingStand;
     volatile bool incomingReady = false;
 
-public:
-    const char* name() override { return "Kriege"; }
-    void enter() override {
-        if (list.empty()) list = parse(nullptr, BUILTIN, stand);
-        animStart = core::now;
-        sc.reset();
+    void tryOnline() {
         if (!onlineTried && plat::wifiState() == plat::NET_CONNECTED && !plat::backgroundBusy()) {
             onlineTried = true;
             liveState = 1;
@@ -141,8 +136,18 @@ public:
             });
         }
     }
+
+public:
+    const char* name() override { return "Kriege"; }
+    void enter() override {
+        if (list.empty()) list = parse(nullptr, BUILTIN, stand);
+        animStart = core::now;
+        sc.reset();
+        tryOnline();
+    }
     bool animated() override { return core::now - animStart < 1600 || sc.tick() || liveState == 1; }
     void tick() override {
+        tryOnline();
         if (incomingReady) {
             plat::lock();
             list = incoming;

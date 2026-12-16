@@ -129,7 +129,11 @@ void setup() {
     lastInput = now;
     rotPref = plat::getInt("rot", 0);
     saver = plat::getInt("saver", 0);
-    ui::wallOn = plat::getInt("wall", 1) != 0;
+    {
+        int w = plat::getInt("wall", 1);  // 0 aus, 1 Katze, 2 eigenes Bild
+        ui::wallOn = w != 0;
+        ui::wallCustom = w == 2;
+    }
     apps::init();
     go(plat::getInt("tcal", 0) ? apps::home() : apps::calibration());
 }

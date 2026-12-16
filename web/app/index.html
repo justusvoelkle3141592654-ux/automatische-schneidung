@@ -110,6 +110,17 @@ nav.tabs button.on{color:var(--acc)}
 .hint{background:rgba(91,147,255,.1);border:1px solid rgba(91,147,255,.3);border-radius:14px;padding:12px 14px;color:#c7d6ff;font-size:.88rem}
 a{color:var(--acc)}
 </style>
+<style>
+.app{display:flex;align-items:center;gap:10px;padding:9px 2px;border-bottom:1px solid var(--line)}
+.app:last-child{border:0}
+.app .n{flex:1;font-weight:600}
+.app.off .n{color:var(--dim);font-weight:500}
+.app button.mv{width:34px;height:34px;padding:0;border-radius:10px;background:var(--card2);color:var(--text)}
+.pv{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:12px}
+.pv canvas{border-radius:10px;border:1px solid var(--line);max-width:100%;background:#000}
+.bar{height:8px;border-radius:9px;background:var(--card2);overflow:hidden;margin-top:12px}
+.bar div{height:100%;width:0;background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width .2s}
+</style>
 </head>
 <body>
 <div class="wrap">
@@ -119,74 +130,41 @@ a{color:var(--acc)}
     <div class="status" id="status" onclick="go('dev')"><span class="dot" id="dot"></span><span id="stxt">Suche …</span></div>
   </header>
 
-  <!-- ───── Bahn -->
-  <section id="v-bahn">
-    <div class="seg" id="bahnseg">
-      <button class="on" data-m="dep">Abfahrten</button>
-      <button data-m="con">Verbindung</button>
-    </div>
-
-    <div id="bahn-dep">
-      <div class="card">
-        <div class="ac"><input id="depStop" placeholder="Haltestelle, z. B. Jülich" autocomplete="off"><div class="ac-list hidden"></div></div>
-        <div class="row" style="margin-top:10px">
-          <button class="ghost small" onclick="loadDeps()">Aktualisieren</button>
-          <button class="small" onclick="addFavStop()">Auf dem CYD anzeigen</button>
-        </div>
-      </div>
-      <div class="card list" id="depList"><div class="empty">Haltestelle eingeben, um die nächsten Abfahrten zu sehen.</div></div>
-    </div>
-
-    <div id="bahn-con" class="hidden">
-      <div class="card">
-        <div class="row">
-          <div class="grow">
-            <div class="ac"><input id="conFrom" placeholder="Von, z. B. Jülich Nord" autocomplete="off"><div class="ac-list hidden"></div></div>
-            <div class="ac" style="margin-top:8px"><input id="conTo" placeholder="Nach, z. B. Düren" autocomplete="off"><div class="ac-list hidden"></div></div>
-          </div>
-          <button class="ghost swap" onclick="swapCon()" title="Tauschen"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 4v16M7 4 3 8M7 4l4 4M17 20V4m0 16-4-4m4 4 4-4"/></svg></button>
-        </div>
-        <div class="row" style="margin-top:8px">
-          <input id="conWhen" type="datetime-local" class="grow">
-          <button onclick="loadCons()">Suchen</button>
-        </div>
-        <div class="row" style="margin-top:8px"><button class="ghost small" onclick="addFavCon()">Diese Verbindung auf dem CYD anzeigen</button></div>
-      </div>
-      <div id="conList"></div>
-    </div>
-
-    <h3>Auf dem CYD</h3>
-    <div class="card">
-      <div class="small muted" style="margin-bottom:8px">Haltestellen (Abfahrten)</div>
-      <div class="chips" id="favStops"></div>
-      <div class="small muted" style="margin:14px 0 8px">Verbindungen</div>
-      <div class="chips" id="favCons"></div>
-    </div>
-  </section>
-
-  <!-- ───── Termine -->
-  <section id="v-cal" class="hidden">
-    <h2>Termine</h2>
-    <div class="card">
-      <input id="calText" placeholder="Was steht an?">
-      <div class="row" style="margin-top:8px">
-        <input id="calDate" type="date" class="grow">
-        <input id="calTime" type="time" class="grow" placeholder="Uhrzeit">
-      </div>
-      <div class="row" style="margin-top:10px"><button onclick="addCal()">Termin hinzufügen</button>
-        <span class="small muted">Ohne Uhrzeit = ganztags (Erinnerung um 8 Uhr)</span></div>
-    </div>
-    <div id="calList"></div>
-  </section>
-
   <!-- ───── Notizen -->
-  <section id="v-notes" class="hidden">
+  <section id="v-notes">
     <h2>Notizen</h2>
     <div class="card">
       <textarea id="newNote" placeholder="Neue Notiz …"></textarea>
       <div class="row" style="margin-top:8px"><button onclick="addNote()">Hinzufügen</button></div>
     </div>
     <div id="noteList"></div>
+  </section>
+
+  <!-- ───── Apps -->
+  <section id="v-apps" class="hidden">
+    <h2>Apps zusammenstellen</h2>
+    <div class="hint">Schalte ein, welche Apps auf dem Startbildschirm erscheinen, und ordne sie mit den Pfeilen.</div>
+    <div class="card" id="appList"><div class="empty">Verbinde dich mit dem CYD.</div></div>
+    <div class="row"><button onclick="saveApps()">Auf dem CYD speichern</button><button class="ghost" onclick="resetApps()">Alle zeigen</button></div>
+  </section>
+
+  <!-- ───── Hintergrund -->
+  <section id="v-wall" class="hidden">
+    <h2>Hintergrundbild</h2>
+    <div class="card">
+      <div class="seg" id="wallseg">
+        <button data-w="1">Katze</button><button data-w="2">Eigenes Bild</button><button data-w="0">Aus</button>
+      </div>
+    </div>
+    <div class="card">
+      <label style="margin-top:0">Eigenes Foto auswählen</label>
+      <input type="file" id="wallFile" accept="image/*">
+      <div class="set"><div class="t"><div>Abdunkeln</div><div>damit Schrift gut lesbar bleibt</div></div>
+        <input type="range" id="wallDim" min="0" max="70" value="25" style="max-width:160px"></div>
+      <div class="pv"><canvas id="cvL" width="320" height="240"></canvas><canvas id="cvP" width="240" height="320" style="height:240px"></canvas></div>
+      <div class="row" style="margin-top:12px"><button id="wallBtn" onclick="uploadWall()" disabled>Auf den CYD laden</button></div>
+      <div class="bar"><div id="wallBar"></div></div>
+    </div>
   </section>
 
   <!-- ───── Geraet -->
@@ -198,49 +176,35 @@ a{color:var(--acc)}
       <div class="small muted" style="margin-top:8px" id="connInfo"></div>
     </div>
 
+    <h3>Spritpreise</h3>
+    <div class="card">
+      <label style="margin-top:0">Tankerkönig-Schlüssel</label>
+      <div class="row"><input id="sKey" class="grow" placeholder="kostenlos auf creativecommons.tankerkoenig.de"><button onclick="saveKey()">Speichern</button></div>
+      <div class="small muted" style="margin-top:6px">Kostenlos registrieren unter <a href="https://creativecommons.tankerkoenig.de" target="_blank" rel="noopener">creativecommons.tankerkoenig.de</a>. Der Schlüssel wird nur auf dem CYD gespeichert.</div>
+    </div>
+
     <h3>Anzeige</h3>
     <div class="card">
       <div class="set"><div class="t"><div>Helligkeit</div><div>Display-Beleuchtung</div></div>
         <input type="range" id="sBright" min="20" max="255" style="max-width:180px"></div>
       <div class="set"><div class="t"><div>Ausrichtung</div><div>Hochformat für die wichtigsten Apps</div></div>
         <select id="sRot"><option value="0">Quer</option><option value="1">Hoch</option><option value="2">Hoch (gedreht)</option></select></div>
-      <div class="set"><div class="t"><div>Katzen-Hintergrund</div><div>Foto als Hintergrundbild</div></div>
-        <label class="switch"><input type="checkbox" id="sWall"><span></span></label></div>
       <div class="set"><div class="t"><div>Nachtuhr</div><div>Große Uhr, wenn nichts berührt wird</div></div>
         <select id="sSaver"><option value="0">Aus</option><option value="1">nach 1 Min</option><option value="5">nach 5 Min</option><option value="10">nach 10 Min</option><option value="30">nach 30 Min</option></select></div>
       <div class="set"><div class="t"><div>Töne</div><div>Tastentöne und Spielgeräusche</div></div>
         <label class="switch"><input type="checkbox" id="sSound"><span></span></label></div>
     </div>
 
-    <h3>Ort &amp; Daten</h3>
-    <div class="card">
-      <label>Ort (Wetter, Unwetter, Sprit)</label>
-      <div class="row"><input id="sCity" class="grow"><button onclick="saveCity()">Speichern</button></div>
-      <label>Pollen-Region</label>
-      <select id="sPoll"></select>
-      <label>Lieblingsverein (Bundesliga)</label>
-      <select id="sTeam"><option value="0">– keiner –</option></select>
-      <label>Tankerkönig-Schlüssel (Spritpreise)</label>
-      <div class="row"><input id="sKey" class="grow" placeholder="kostenlos auf creativecommons.tankerkoenig.de"><button onclick="saveKey()">Speichern</button></div>
-      <div class="small muted" style="margin-top:6px">Der Schlüssel wird nur auf dem CYD gespeichert.</div>
-      <label>Fahrplan-Dienst</label>
-      <div class="row"><input id="sApi" class="grow" placeholder="https://v6.db.transport.rest"><button class="ghost" onclick="saveApi()">Speichern</button></div>
-      <label>Remote-Browser (PC im Heimnetz)</label>
-      <div class="row"><input id="sRb" class="grow" placeholder="leer = automatisch suchen, z.B. 192.168.178.20:8090"><button class="ghost" onclick="saveRb()">Speichern</button></div>
-      <div class="small muted" style="margin-top:6px">Auf dem PC muss der CYD Browser-Server laufen (Download auf der Webseite).</div>
-    </div>
-
     <h3>Info</h3>
     <div class="card small" id="devInfo"><span class="muted">Nicht verbunden.</span></div>
-    <div class="small dim" style="text-align:center;margin-top:18px">Daten: transport.rest (DB-Fahrplan), OpenLigaDB, DWD über Bright Sky, Open-Meteo, tagesschau.de</div>
   </section>
 </div>
 
 <nav class="tabs"><div class="in">
-  <button data-v="bahn" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 10h14M9 21l-2-4M15 21l2-4"/><circle cx="9" cy="13.5" r=".6"/><circle cx="15" cy="13.5" r=".6"/></svg>Bahn</button>
-  <button data-v="cal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Termine</button>
-  <button data-v="notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7M9 7h4"/></svg>Notizen</button>
-  <button data-v="dev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Gerät</button>
+  <button data-v="notes" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7M9 7h4"/></svg>Notizen</button>
+  <button data-v="apps"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>Apps</button>
+  <button data-v="wall"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 17 5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.6"/></svg>Hintergrund</button>
+  <button data-v="dev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>Gerät</button>
 </div></nav>
 <div class="toast" id="toast"></div>
 
@@ -250,14 +214,14 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const store = {get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
                set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }};
-function toast(t) { const el = $("#toast"); el.textContent = t; el.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("show"), 2200); }
+function toast(t) { const el = $("#toast"); el.textContent = t; el.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("show"), 2400); }
 
 // ───── Verbindung zum CYD
 // Wird die Seite vom CYD selbst geladen, ist das Geraet der Ursprung. Die
 // Android-App setzt window.CYD_HOST (per Netzwerksuche gefunden).
 const servedByDevice = location.protocol.startsWith("http") && !/github\.io$/.test(location.hostname) && location.hostname !== "";
 let host = servedByDevice ? location.host : (window.CYD_HOST || new URLSearchParams(location.search).get("host") || store.get("cydhost", "cyd.local"));
-let dev = null;  // letzter Zustand vom Geraet
+let dev = null;
 const base = () => servedByDevice ? "" : "http://" + host;
 
 async function api(path, data) {
@@ -266,16 +230,17 @@ async function api(path, data) {
   try { const r = await fetch(base() + path, {...opt, signal: ctl.signal}); if (!r.ok) throw new Error(r.status); return await r.json(); }
   finally { clearTimeout(t); }
 }
+let appsEdited = false;
 async function refresh() {
   try {
     dev = await api("/api/state");
     $("#dot").className = "dot on"; $("#stxt").textContent = "Verbunden";
     $("#devname").textContent = (dev.ssid ? "im WLAN " + dev.ssid : "CYD") + " · " + dev.ip;
-    fillDevice(); renderFavs(); renderNotes(); renderCal();
+    fillDevice(); renderNotes(); if (!appsEdited) loadApps(); renderWallSeg();
   } catch (e) {
     $("#dot").className = "dot off"; $("#stxt").textContent = "Offline";
     $("#connInfo").innerHTML = "Der CYD ist unter <b>" + esc(host) + "</b> nicht erreichbar. Gleiches WLAN? Sonst die IP-Adresse eintragen (steht in den Einstellungen des CYD).";
-    if (!dev) { renderFavs(); renderNotes(); renderCal(); }
+    if (!dev) renderNotes();
   }
 }
 window.setCydHost = h => { if (!servedByDevice && h) { host = h; store.set("cydhost", h); $("#host").value = h; refresh(); } };
@@ -285,179 +250,14 @@ async function setDev(data, msg) {
 }
 
 // ───── Navigation
+const VIEWS = ["notes", "apps", "wall", "dev"];
 function go(v) {
-  for (const s of ["bahn", "cal", "notes", "dev"]) $("#v-" + s).classList.toggle("hidden", s !== v);
+  if (!VIEWS.includes(v)) v = "notes";
+  for (const s of VIEWS) $("#v-" + s).classList.toggle("hidden", s !== v);
   document.querySelectorAll("nav.tabs button").forEach(b => b.classList.toggle("on", b.dataset.v === v));
-  store.set("tab", v); window.scrollTo(0, 0);
+  store.set("tab2", v); window.scrollTo(0, 0);
 }
 document.querySelectorAll("nav.tabs button").forEach(b => b.onclick = () => go(b.dataset.v));
-document.querySelectorAll("#bahnseg button").forEach(b => b.onclick = () => {
-  document.querySelectorAll("#bahnseg button").forEach(x => x.classList.toggle("on", x === b));
-  $("#bahn-dep").classList.toggle("hidden", b.dataset.m !== "dep");
-  $("#bahn-con").classList.toggle("hidden", b.dataset.m !== "con");
-});
-
-// ───── Fahrplan (direkt aus dem Browser)
-const bahnApi = () => ((dev && dev.bapi) || store.get("bapi", "https://v6.db.transport.rest")).replace(/\/+$/, "");
-const hhmm = iso => iso ? new Date(iso).toLocaleTimeString("de-DE", {hour: "2-digit", minute: "2-digit"}) : "–";
-function delayHtml(sec) {
-  if (sec === null || sec === undefined) return "";
-  const m = Math.round(sec / 60);
-  return `<span class="delay ${m >= 5 ? "bad" : m > 0 ? "late" : "ok"}">+${m}</span>`;
-}
-const badge = (line, prod) => `<span class="badge p-${esc(prod || "regional")}">${esc(line || "")}</span>`;
-const picked = {};  // input-id -> {id,name}
-
-function autocomplete(inputId, onPick) {
-  const inp = document.getElementById(inputId), list = inp.nextElementSibling;
-  let timer = 0, seq = 0;
-  inp.addEventListener("input", () => {
-    delete picked[inputId];
-    clearTimeout(timer);
-    const q = inp.value.trim();
-    if (q.length < 2) { list.classList.add("hidden"); return; }
-    timer = setTimeout(async () => {
-      const my = ++seq;
-      try {
-        const r = await fetch(`${bahnApi()}/locations?query=${encodeURIComponent(q)}&results=6&addresses=false&poi=false`);
-        const arr = await r.json();
-        if (my !== seq) return;
-        list.innerHTML = arr.filter(x => x.id).map(x => `<div data-id="${esc(x.id)}">${esc(x.name)}</div>`).join("") || "<div class='muted'>Nichts gefunden</div>";
-        list.classList.remove("hidden");
-        list.querySelectorAll("div[data-id]").forEach(d => d.onclick = () => {
-          inp.value = d.textContent; picked[inputId] = {id: d.dataset.id, name: d.textContent};
-          list.classList.add("hidden"); onPick && onPick();
-        });
-      } catch (e) { list.innerHTML = "<div class='muted'>Fahrplandienst nicht erreichbar</div>"; list.classList.remove("hidden"); }
-    }, 250);
-  });
-  inp.addEventListener("blur", () => setTimeout(() => list.classList.add("hidden"), 200));
-}
-async function resolveStop(inputId) {
-  if (picked[inputId]) return picked[inputId];
-  const q = document.getElementById(inputId).value.trim();
-  if (!q) return null;
-  const r = await fetch(`${bahnApi()}/locations?query=${encodeURIComponent(q)}&results=1&addresses=false&poi=false`);
-  const a = await r.json();
-  return a[0] && a[0].id ? (picked[inputId] = {id: a[0].id, name: a[0].name}) : null;
-}
-
-async function loadDeps() {
-  const box = $("#depList");
-  box.innerHTML = "<div class='spin'></div>";
-  try {
-    const st = await resolveStop("depStop");
-    if (!st) { box.innerHTML = "<div class='empty'>Haltestelle nicht gefunden.</div>"; return; }
-    store.set("depStop", st.name);
-    const r = await fetch(`${bahnApi()}/stops/${st.id}/departures?duration=90&results=20&remarks=false`);
-    const j = await r.json();
-    const deps = j.departures || j;
-    if (!deps.length) { box.innerHTML = "<div class='empty'>Keine Abfahrten in den nächsten 90 Minuten.</div>"; return; }
-    box.innerHTML = deps.map(d => `<div class="item">
-        <div class="time ${d.cancelled ? "cancel" : ""}">${hhmm(d.plannedWhen)}<br>${d.cancelled ? "" : delayHtml(d.delay)}</div>
-        <div>${badge(d.line && d.line.name, d.line && d.line.product)}</div>
-        <div class="grow"><div class="${d.cancelled ? "cancel" : ""}">${esc(d.direction)}</div>
-          ${d.cancelled ? "<div class='small' style='color:var(--bad)'>fällt aus</div>" : ""}</div>
-        <div class="small muted">${d.platform ? "Gl. " + esc(d.platform) : ""}</div></div>`).join("");
-  } catch (e) { box.innerHTML = "<div class='empty'>Der Fahrplandienst antwortet gerade nicht.<br><span class='small'>Später erneut versuchen oder unter „Gerät“ einen anderen Dienst eintragen.</span></div>"; }
-}
-async function loadCons() {
-  const box = $("#conList");
-  box.innerHTML = "<div class='spin'></div>";
-  try {
-    const a = await resolveStop("conFrom"), b = await resolveStop("conTo");
-    if (!a || !b) { box.innerHTML = "<div class='empty'>Start oder Ziel nicht gefunden.</div>"; return; }
-    store.set("conFrom", a.name); store.set("conTo", b.name);
-    let url = `${bahnApi()}/journeys?from=${a.id}&to=${b.id}&results=6&stopovers=false&remarks=false&polylines=false&tickets=false`;
-    const w = $("#conWhen").value; if (w) url += "&departure=" + encodeURIComponent(new Date(w).toISOString());
-    const j = await (await fetch(url)).json();
-    const js = j.journeys || [];
-    if (!js.length) { box.innerHTML = "<div class='empty'>Keine Verbindungen gefunden.</div>"; return; }
-    box.innerHTML = js.map(jr => {
-      const L = jr.legs, f = L[0], z = L[L.length - 1];
-      const dur = Math.round((new Date(z.plannedArrival) - new Date(f.plannedDeparture)) / 60000);
-      const rides = L.filter(l => !l.walking), ch = Math.max(0, rides.length - 1);
-      const canc = L.some(l => l.cancelled);
-      return `<div class="card journey" onclick="this.classList.toggle('open')">
-        <div class="row"><div class="big ${canc ? "cancel" : ""}">${hhmm(f.plannedDeparture)} → ${hhmm(z.plannedArrival)}</div>
-          ${delayHtml(f.departureDelay)}<div class="grow"></div>
-          <div class="small muted">${dur} Min · ${ch ? ch + "× umsteigen" : "direkt"}</div></div>
-        <div class="chips" style="margin-top:8px">${rides.map(l => badge(l.line && l.line.name, l.line && l.line.product)).join("")}
-          ${canc ? "<span class='badge' style='background:var(--bad)'>fällt aus</span>" : ""}</div>
-        <div class="legs">${L.map(l => l.walking ? `<div class="leg"><div></div><div class="small muted">zu Fuß nach ${esc(l.destination.name)}</div></div>` :
-          `<div class="leg"><div class="time">${hhmm(l.plannedDeparture)}</div><div>${esc(l.origin.name)} ${l.departurePlatform ? "<span class='small muted'>· Gl. " + esc(l.departurePlatform) + "</span>" : ""} ${delayHtml(l.departureDelay)}</div>
-           <div></div><div>${badge(l.line && l.line.name, l.line && l.line.product)} <span class="small muted">${esc(l.direction || "")}</span></div>
-           <div class="time">${hhmm(l.plannedArrival)}</div><div>${esc(l.destination.name)} ${delayHtml(l.arrivalDelay)}</div></div>`).join("")}</div>
-      </div>`;
-    }).join("");
-  } catch (e) { box.innerHTML = "<div class='card empty'>Der Fahrplandienst antwortet gerade nicht.</div>"; }
-}
-function swapCon() {
-  const a = $("#conFrom").value; $("#conFrom").value = $("#conTo").value; $("#conTo").value = a;
-  const p = picked.conFrom; picked.conFrom = picked.conTo; picked.conTo = p;
-}
-
-// Favoriten auf dem Geraet: bstn = "A;B", bcon = "A>B;C>D"
-const splitList = s => (s || "").split(";").map(x => x.trim()).filter(Boolean);
-function renderFavs() {
-  const st = splitList(dev && dev.bstn), cn = splitList(dev && dev.bcon);
-  $("#favStops").innerHTML = st.map((s, i) => `<span class="chip"><b>${esc(s)}</b><span class="x" onclick="delFav('bstn',${i})">✕</span></span>`).join("") || "<span class='small dim'>Noch keine</span>";
-  $("#favCons").innerHTML = cn.map((s, i) => `<span class="chip"><b>${esc(s.replace(">", " → "))}</b><span class="x" onclick="delFav('bcon',${i})">✕</span></span>`).join("") || "<span class='small dim'>Noch keine</span>";
-}
-function delFav(k, i) { const l = splitList(dev[k]); l.splice(i, 1); setDev({[k]: l.join(";")}, "Entfernt"); }
-function addFavStop() {
-  const n = (picked.depStop && picked.depStop.name) || $("#depStop").value.trim();
-  if (!n) return toast("Erst eine Haltestelle eingeben");
-  const l = splitList(dev && dev.bstn); if (l.length >= 4) return toast("Höchstens 4 Haltestellen");
-  if (!l.includes(n)) l.push(n);
-  setDev({bstn: l.join(";")}, n + " wird auf dem CYD angezeigt");
-}
-function addFavCon() {
-  const a = (picked.conFrom && picked.conFrom.name) || $("#conFrom").value.trim(), b = (picked.conTo && picked.conTo.name) || $("#conTo").value.trim();
-  if (!a || !b) return toast("Start und Ziel eingeben");
-  const l = splitList(dev && dev.bcon); if (l.length >= 4) return toast("Höchstens 4 Verbindungen");
-  const v = a.replace(/[;>]/g, " ") + ">" + b.replace(/[;>]/g, " ");
-  if (!l.includes(v)) l.push(v);
-  setDev({bcon: l.join(";")}, "Verbindung wird auf dem CYD angezeigt");
-}
-
-// ───── Termine: cal = "JJJJMMTT|HHMM|Text" je Zeile
-function calItems() {
-  return (dev && dev.cal || "").split("\n").filter(Boolean).map(l => {
-    const p = l.split("|"); return {date: p[0], time: +p[1], text: p.slice(2).join("|")};
-  });
-}
-function renderCal() {
-  const box = $("#calList");
-  if (!dev) { box.innerHTML = "<div class='card empty'>Verbinde dich mit dem CYD, um Termine zu sehen.</div>"; return; }
-  const today = new Date(); const tk = +(today.getFullYear() * 10000 + (today.getMonth() + 1) * 100 + today.getDate());
-  const items = calItems().map((x, i) => ({...x, i})).filter(x => +x.date >= tk);
-  if (!items.length) { box.innerHTML = "<div class='card empty'>Keine anstehenden Termine.</div>"; return; }
-  let html = "", last = "";
-  for (const x of items) {
-    const d = new Date(+x.date.slice(0, 4), +x.date.slice(4, 6) - 1, +x.date.slice(6, 8));
-    const lab = d.toLocaleDateString("de-DE", {weekday: "long", day: "numeric", month: "long"});
-    if (lab !== last) { html += (last ? "</div>" : "") + `<div class="cal-day">${lab}</div><div class="card list">`; last = lab; }
-    const t = x.time >= 0 ? String(Math.floor(x.time / 100)).padStart(2, "0") + ":" + String(x.time % 100).padStart(2, "0") : "ganztags";
-    html += `<div class="item"><div class="time" style="min-width:70px">${t}</div><div class="grow">${esc(x.text)}</div>
-      <button class="danger small" onclick="delCal(${x.i})">Löschen</button></div>`;
-  }
-  box.innerHTML = html + "</div>";
-}
-async function saveCal(items, msg) {
-  items.sort((a, b) => a.date === b.date ? a.time - b.time : (a.date < b.date ? -1 : 1));
-  const cal = items.map(x => `${x.date}|${x.time}|${x.text.replace(/[\n|]/g, " ")}`).join("\n") + (items.length ? "\n" : "");
-  await setDev({cal}, msg);
-}
-function addCal() {
-  const text = $("#calText").value.trim(), date = $("#calDate").value, time = $("#calTime").value;
-  if (!text || !date) return toast("Text und Datum eingeben");
-  const items = calItems();
-  items.push({date: date.replace(/-/g, ""), time: time ? +time.replace(":", "") : -1, text});
-  $("#calText").value = ""; $("#calTime").value = "";
-  saveCal(items, "Termin gespeichert");
-}
-function delCal(i) { const items = calItems(); items.splice(i, 1); saveCal(items, "Termin gelöscht"); }
 
 // ───── Notizen
 function renderNotes() {
@@ -478,33 +278,97 @@ async function addNote() {
 async function saveNote(i) { try { await api("/api/note", {i, t: $("#note" + i).value}); toast("Gespeichert"); refresh(); } catch (e) { toast("CYD nicht erreichbar"); } }
 async function delNote(i) { if (!confirm("Notiz löschen?")) return; try { await api("/api/note", {i, del: 1}); toast("Gelöscht"); refresh(); } catch (e) { toast("CYD nicht erreichbar"); } }
 
-// ───── Geraet
-const POLL = [[41, "NRW: Rheinisch-Westfälisches Tiefland"], [42, "NRW: Ostwestfalen"], [43, "NRW: Mittelgebirge"],
-  [11, "SH: Inseln und Marschen"], [12, "SH/HH: Geest"], [20, "Mecklenburg-Vorpommern"], [31, "Westl. Niedersachsen/Bremen"],
-  [32, "Östl. Niedersachsen"], [50, "Brandenburg und Berlin"], [61, "Tiefland Sachsen-Anhalt"], [62, "Harz"],
-  [71, "Tiefland Thüringen"], [72, "Mittelgebirge Thüringen"], [81, "Tiefland Sachsen"], [82, "Mittelgebirge Sachsen"],
-  [91, "Nordhessen"], [92, "Rhein-Main"], [101, "Rhein, Pfalz, Nahe, Mosel"], [102, "Mittelgebirge Rheinland-Pfalz"],
-  [103, "Saarland"], [111, "Oberrhein, unteres Neckartal"], [112, "Hohenlohe, Neckar, Oberschwaben"],
-  [113, "Mittelgebirge Baden-Württemberg"], [121, "Allgäu, Oberbayern, Bayr. Wald"], [122, "Donauniederungen"],
-  [123, "Bayern nördl. der Donau"], [124, "Mainfranken"]];
-$("#sPoll").innerHTML = POLL.map(p => `<option value="${p[0]}">${p[1]}</option>`).join("");
-let teamsLoaded = false;
-async function loadTeams() {
-  if (teamsLoaded) return;
-  try {
-    const y = new Date(); const season = y.getMonth() >= 6 ? y.getFullYear() : y.getFullYear() - 1;
-    const t = await (await fetch("https://api.openligadb.de/getbltable/bl1/" + season)).json();
-    $("#sTeam").innerHTML = "<option value='0'>– keiner –</option>" + t.map(x => `<option value="${x.teamInfoId}">${esc(x.teamName)}</option>`).join("");
-    teamsLoaded = true;
-    if (dev) $("#sTeam").value = dev.blteam || 0;
-  } catch (e) {}
+// ───── Apps zusammenstellen
+let apps = [];  // [{k,l,on}]
+function loadApps() {
+  if (!dev || !dev.tiles) return;
+  const chosen = (dev.apps || "").split(",").filter(Boolean);
+  const all = dev.tiles;
+  if (!chosen.length) apps = all.map(t => ({...t, on: true}));
+  else {
+    apps = chosen.map(k => all.find(t => t.k === k)).filter(Boolean).map(t => ({...t, on: true}));
+    for (const t of all) if (!apps.find(a => a.k === t.k)) apps.push({...t, on: false});
+  }
+  renderApps();
 }
+function renderApps() {
+  if (!apps.length) return;
+  $("#appList").innerHTML = apps.map((a, i) => `<div class="app ${a.on ? "" : "off"}">
+      <label class="switch"><input type="checkbox" ${a.on ? "checked" : ""} ${a.k === "settings" ? "disabled" : ""} onchange="toggleApp(${i}, this.checked)"><span></span></label>
+      <div class="n">${esc(a.l)}</div>
+      <button class="mv" onclick="moveApp(${i},-1)" ${i ? "" : "disabled"}>▲</button>
+      <button class="mv" onclick="moveApp(${i},1)" ${i < apps.length - 1 ? "" : "disabled"}>▼</button></div>`).join("");
+}
+function toggleApp(i, on) { apps[i].on = on; appsEdited = true; renderApps(); }
+function moveApp(i, d) { const j = i + d; if (j < 0 || j >= apps.length) return; [apps[i], apps[j]] = [apps[j], apps[i]]; appsEdited = true; renderApps(); }
+async function saveApps() {
+  const list = apps.filter(a => a.on || a.k === "settings").map(a => a.k).join(",");
+  appsEdited = false; await setDev({apps: list}, "Startbildschirm gespeichert");
+}
+function resetApps() { if (!dev) return; apps = dev.tiles.map(t => ({...t, on: true})); appsEdited = true; renderApps(); }
+
+// ───── Hintergrundbild
+function renderWallSeg() {
+  document.querySelectorAll("#wallseg button").forEach(b => {
+    b.classList.toggle("on", dev && String(dev.wall) === b.dataset.w);
+    if (b.dataset.w === "2") b.disabled = !(dev && dev.wallCustom);
+  });
+}
+document.querySelectorAll("#wallseg button").forEach(b => b.onclick = () => setDev({wall: b.dataset.w}, "Hintergrund geändert"));
+let wallImg = null;
+function drawCover(cv, img, dim) {
+  const c = cv.getContext("2d"), W = cv.width, H = cv.height;
+  const s = Math.max(W / img.width, H / img.height), w = img.width * s, h = img.height * s;
+  c.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
+  if (dim > 0) { c.fillStyle = `rgba(0,0,0,${dim / 100})`; c.fillRect(0, 0, W, H); }
+}
+function preview() {
+  if (!wallImg) return;
+  const d = +$("#wallDim").value;
+  drawCover($("#cvL"), wallImg, d); drawCover($("#cvP"), wallImg, d);
+  $("#wallBtn").disabled = false;
+}
+$("#wallFile").onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  const img = new Image();
+  img.onload = () => { wallImg = img; preview(); };
+  img.onerror = () => toast("Bild konnte nicht gelesen werden");
+  img.src = URL.createObjectURL(f);
+};
+$("#wallDim").oninput = preview;
+function rgb565(cv) {
+  const d = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data, out = new Uint16Array(cv.width * cv.height);
+  for (let i = 0, p = 0; i < out.length; i++, p += 4) out[i] = ((d[p] >> 3) << 11) | ((d[p + 1] >> 2) << 5) | (d[p + 2] >> 3);
+  return new Blob([out.buffer], {type: "application/octet-stream"});
+}
+function sendWall(o, blob, from, to) {
+  return new Promise((res, rej) => {
+    const fd = new FormData(); fd.append("f", blob, o ? "hoch.bin" : "quer.bin");
+    const x = new XMLHttpRequest();
+    x.open("POST", base() + "/api/wall?o=" + o);
+    x.upload.onprogress = e => { if (e.lengthComputable) $("#wallBar").style.width = (from + (to - from) * e.loaded / e.total) + "%"; };
+    x.onload = () => x.status === 200 ? res() : rej(new Error(x.status));
+    x.onerror = () => rej(new Error("net"));
+    x.send(fd);
+  });
+}
+async function uploadWall() {
+  if (!wallImg) return;
+  $("#wallBtn").disabled = true; $("#wallBar").style.width = "0";
+  try {
+    await sendWall(1, rgb565($("#cvP")), 0, 50);
+    await sendWall(0, rgb565($("#cvL")), 50, 100);
+    toast("Hintergrund gespeichert"); refresh();
+  } catch (e) { toast("Hochladen fehlgeschlagen"); }
+  $("#wallBtn").disabled = false;
+}
+
+// ───── Geraet
 function fillDevice() {
   if (!dev) return;
-  $("#sBright").value = dev.bright; $("#sRot").value = dev.rot; $("#sWall").checked = !!dev.wall;
-  $("#sSaver").value = dev.saver; $("#sSound").checked = !!dev.sound; $("#sCity").value = dev.city || "";
-  $("#sPoll").value = dev.pollreg; $("#sApi").value = dev.bapi || ""; $("#sRb").value = dev.rbhost || ""; $("#sTeam").value = dev.blteam || 0;
-  $("#sKey").value = ""; $("#sKey").placeholder = dev.tkkey ? "••• gespeichert – zum Ändern neu eingeben" : "kostenlos auf creativecommons.tankerkoenig.de";
+  $("#sBright").value = dev.bright; $("#sRot").value = dev.rot;
+  $("#sSaver").value = dev.saver; $("#sSound").checked = !!dev.sound;
+  $("#sKey").value = ""; $("#sKey").placeholder = dev.tkkey ? "••• gespeichert – zum Ändern neu eingeben" : "Schlüssel hier einfügen";
   $("#connInfo").innerHTML = "Verbunden mit <b>" + esc(host) + "</b>";
   $("#devInfo").innerHTML = `<div class="set"><div class="t"><div>Version</div></div><div>${esc(dev.version)}</div></div>
     <div class="set"><div class="t"><div>WLAN</div></div><div>${esc(dev.ssid)} (${dev.rssi} dBm)</div></div>
@@ -513,32 +377,15 @@ function fillDevice() {
 }
 $("#sBright").onchange = e => setDev({bright: e.target.value});
 $("#sRot").onchange = e => setDev({rot: e.target.value}, "Ausrichtung geändert");
-$("#sWall").onchange = e => setDev({wall: e.target.checked ? 1 : 0});
 $("#sSaver").onchange = e => setDev({saver: e.target.value});
 $("#sSound").onchange = e => setDev({sound: e.target.checked ? 1 : 0});
-$("#sPoll").onchange = e => setDev({pollreg: e.target.value}, "Pollen-Region gespeichert");
-$("#sTeam").onchange = e => setDev({blteam: e.target.value}, "Lieblingsverein gespeichert");
-$("#sTeam").onfocus = loadTeams;
-async function saveCity() {
-  try { const r = await api("/api/city", {city: $("#sCity").value}); toast(r.ok ? "Ort: " + r.name : "Ort nicht gefunden"); refresh(); } catch (e) { toast("CYD nicht erreichbar"); }
-}
 function saveKey() { const k = $("#sKey").value.trim(); if (k.length < 20) return toast("Schlüssel unvollständig"); setDev({key: k}, "Schlüssel gespeichert"); }
-function saveRb() { setDev({rbhost: $("#sRb").value.trim()}, "Browser-Server gespeichert"); }
-function saveApi() { const v = $("#sApi").value.trim(); store.set("bapi", v || "https://v6.db.transport.rest"); setDev({bapi: v}, "Fahrplan-Dienst gespeichert"); }
 
 // ───── Start
-autocomplete("depStop", loadDeps);
-autocomplete("conFrom");
-autocomplete("conTo");
-$("#depStop").value = store.get("depStop", "Jülich");
-$("#conFrom").value = store.get("conFrom", "Jülich Nord");
-$("#conTo").value = store.get("conTo", "Düren");
 $("#host").value = host;
 if (servedByDevice) $("#connCard").classList.add("hidden");
-go(store.get("tab", "bahn"));
+go(store.get("tab2", "notes"));
 refresh();
-loadDeps();
-loadTeams();
 setInterval(() => { if (!document.hidden) refresh(); }, 30000);
 </script>
 </body>

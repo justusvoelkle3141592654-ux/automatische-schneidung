@@ -1,6 +1,7 @@
 #include "textutil.h"
 #include <stdint.h>
 #include <stdlib.h>
+#include <stdio.h>
 #include <string.h>
 #include <ctype.h>
 
@@ -74,6 +75,40 @@ std::string urlEncode(const std::string& s) {
 }
 
 std::string isoTime(const std::string& iso) { return iso.size() >= 16 ? iso.substr(11, 5) : ""; }
+static long long daysFromCivil(int y, int m, int d) {
+    y -= m <= 2;
+    long long era = (y >= 0 ? y : y - 399) / 400;
+    unsigned yoe = (unsigned)(y - era * 400);
+    unsigned doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+    unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    return era * 146097 + (long long)doe - 719468;
+}
+long long utcSeconds(const std::string& iso) {
+    if (iso.size() < 19) return 0;
+    int Y = atoi(iso.substr(0, 4).c_str()), M = atoi(iso.substr(5, 2).c_str()), D = atoi(iso.substr(8, 2).c_str());
+    int h = atoi(iso.substr(11, 2).c_str()), mi = atoi(iso.substr(14, 2).c_str()), se = atoi(iso.substr(17, 2).c_str());
+    if (Y < 2000 || M < 1 || M > 12) return 0;
+    return daysFromCivil(Y, M, D) * 86400 + h * 3600 + mi * 60 + se;
+}
+std::string localHM(long long utc) {
+    if (utc <= 0) return "";
+    // Sommerzeit: letzter Sonntag im Maerz 01:00 UTC bis letzter Sonntag im Oktober 01:00 UTC
+    long long days = utc / 86400;
+    long long y = 1970 + days / 366;
+    while (daysFromCivil((int)y + 1, 1, 1) <= days) y++;
+    auto lastSunday = [](int yy, int mm) {
+        long long d = daysFromCivil(yy, mm, 31);
+        long long wd = (d + 4) % 7;  // 0 = Sonntag
+        return d - wd;
+    };
+    long long s0 = lastSunday((int)y, 3) * 86400 + 3600, s1 = lastSunday((int)y, 10) * 86400 + 3600;
+    long long t = utc + ((utc >= s0 && utc < s1) ? 7200 : 3600);
+    int sec = (int)(t % 86400);
+    char b[8];
+    snprintf(b, sizeof b, "%02d:%02d", sec / 3600, (sec / 60) % 60);
+    return b;
+}
+
 std::string isoDay(const std::string& iso) {
     if (iso.size() < 10) return "";
     return iso.substr(8, 2) + "." + iso.substr(5, 2) + ".";

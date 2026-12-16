@@ -21,6 +21,8 @@
 #include <XPT2046_Touchscreen.h>
 #include <ArduinoJson.h>
 #include <esp_heap_caps.h>
+#include <esp_partition.h>
+#include <esp_spi_flash.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/queue.h>
 #include <freertos/semphr.h>
@@ -60,6 +62,65 @@ static bool ntpStarted = false;
 
 static void setupWeb();
 
+// ── Eigenes Hintergrundbild: liegt roh in der (sonst ungenutzten) "spiffs"-
+// Partition und wird per mmap direkt aus dem Flash gelesen (kein RAM noetig).
+// Aufbau: 4 KB Kopf ("CYDW", gueltig quer, gueltig hoch), dann quer, dann hoch.
+static const size_t WALL_BYTES = 320 * 240 * 2;
+static const size_t WALL_SLOT = 38 * 4096;  // 155648
+static const size_t WALL_TOTAL = 4096 + 2 * WALL_SLOT;
+static const esp_partition_t* wallPart = nullptr;
+static const uint8_t* wallMap = nullptr;
+static spi_flash_mmap_handle_t wallHandle;
+static volatile bool wallBusy = false;
+static size_t wallPos = 0;
+static int wallSlot = 0;
+static bool wallOkUpload = false;
+
+static void wallMapIt() {
+    if (wallMap) { spi_flash_munmap(wallHandle); wallMap = nullptr; }
+    if (!wallPart) wallPart = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_SPIFFS, nullptr);
+    if (!wallPart || wallPart->size < WALL_TOTAL) return;
+    const void* p = nullptr;
+    if (esp_partition_mmap(wallPart, 0, WALL_TOTAL, SPI_FLASH_MMAP_DATA, &p, &wallHandle) == ESP_OK) wallMap = (const uint8_t*)p;
+}
+
+namespace plat {
+const uint16_t* customWallpaper(bool portrait) {
+    if (wallBusy || !wallMap) return nullptr;
+    if (memcmp(wallMap, "CYDW", 4) != 0 || wallMap[4 + (portrait ? 1 : 0)] != 1) return nullptr;
+    return (const uint16_t*)(wallMap + 4096 + (portrait ? WALL_SLOT : 0));
+}
+}  // namespace plat
+
+// Upload: POST /api/wall?o=0 (quer) bzw. o=1 (hoch), Datei mit genau 153600 Bytes
+static void wallUpload() {
+    HTTPUpload& up = server.upload();
+    if (!wallPart) return;
+    if (up.status == UPLOAD_FILE_START) {
+        wallBusy = true;
+        wallSlot = server.arg("o").toInt() == 1 ? 1 : 0;
+        wallPos = 0;
+        wallOkUpload = false;
+        esp_partition_erase_range(wallPart, 4096 + wallSlot * WALL_SLOT, WALL_SLOT);
+    } else if (up.status == UPLOAD_FILE_WRITE) {
+        size_t n = up.currentSize;
+        if (wallPos + n > WALL_BYTES) n = WALL_BYTES > wallPos ? WALL_BYTES - wallPos : 0;
+        if (n) esp_partition_write(wallPart, 4096 + wallSlot * WALL_SLOT + wallPos, up.buf, n);
+        wallPos += up.currentSize;
+    } else if (up.status == UPLOAD_FILE_END) {
+        wallOkUpload = wallPos == WALL_BYTES;
+        uint8_t head[8] = {'C', 'Y', 'D', 'W', 0, 0, 0, 0};
+        if (wallMap && memcmp(wallMap, "CYDW", 4) == 0) { head[4] = wallMap[4] == 1; head[5] = wallMap[5] == 1; }
+        head[4 + wallSlot] = wallOkUpload ? 1 : 0;
+        esp_partition_erase_range(wallPart, 0, 4096);
+        esp_partition_write(wallPart, 0, head, sizeof head);
+        wallMapIt();
+        wallBusy = false;
+    } else if (up.status == UPLOAD_FILE_ABORTED) {
+        wallBusy = false;
+    }
+}
+
 namespace plat {
 
 static void worker(void*) {
@@ -94,6 +155,7 @@ void begin() {
     bands[0] = (uint16_t*)heap_caps_malloc(BAND_PIXELS * 2, MALLOC_CAP_DMA);
     bands[1] = (uint16_t*)heap_caps_malloc(BAND_PIXELS * 2, MALLOC_CAP_DMA);
     dmaOk = tft.initDMA();
+    wallMapIt();
     touchSPI.begin(TOUCH_CLK, TOUCH_MISO, TOUCH_MOSI, TOUCH_CS);
     touch.begin(touchSPI);
     touch.setRotation(0);
@@ -321,6 +383,9 @@ public:
     }
 };
 
+static std::string gUA;
+void httpUserAgent(const char* ua) { gUA = ua ? ua : ""; }
+
 int httpGet(const std::string& url, const std::function<void(Reader&, int)>& cb) {
     if (WiFi.status() != WL_CONNECTED) return -1;
     WiFiClientSecure* sec = nullptr;
@@ -329,7 +394,7 @@ int httpGet(const std::string& url, const std::function<void(Reader&, int)>& cb)
     http.setTimeout(10000);
     http.useHTTP10(true);  // kein "chunked" -> Datenstrom direkt lesbar
     http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
-    http.setUserAgent("CYD-MiniApps/6.0");
+    http.setUserAgent(gUA.empty() ? "CYD-MiniApps/7.0" : gUA.c_str());
     bool ok;
     if (url.rfind("https", 0) == 0) {
         sec = new WiFiClientSecure();
@@ -446,8 +511,8 @@ static void apiState() {
     std::string cal = apps::calendarExport();
     size_t total = cal.size() + 2048;
     for (int i = 0; i < notes::count(); i++) total += notes::text(i).size() + 48;
-    DynamicJsonDocument doc(total + 2048);
-    doc["version"] = "7.0";
+    DynamicJsonDocument doc(total + 4096);
+    doc["version"] = "7.1";
     doc["ssid"] = WiFi.SSID().c_str();
     doc["ip"] = WiFi.localIP().toString().c_str();
     doc["rssi"] = WiFi.RSSI();
@@ -456,12 +521,19 @@ static void apiState() {
     doc["bright"] = plat::getInt("bright", 255);
     doc["sound"] = plat::getInt("sound", 1);
     doc["rot"] = core::rotationPref();
-    doc["wall"] = ui::wallOn ? 1 : 0;
+    doc["wall"] = !ui::wallOn ? 0 : (ui::wallCustom ? 2 : 1);
+    doc["wallCustom"] = plat::customWallpaper(false) != nullptr;
+    doc["apps"] = plat::getStr("apps", "");
+    JsonArray tl = doc.createNestedArray("tiles");
+    for (int i = 0; i < apps::tileCount(); i++) {
+        JsonObject o = tl.createNestedObject();
+        o["k"] = apps::tileKey(i);
+        o["l"] = apps::tileLabel(i);
+    }
     doc["saver"] = core::saverMinutes();
     doc["tkkey"] = !plat::getStr("tkkey", "").empty();
     doc["bstn"] = plat::getStr("bstn", "Jülich;Düren;Jülich Nord");
     doc["bcon"] = plat::getStr("bcon", "Jülich Nord>Düren;Düren>Jülich Nord");
-    doc["bapi"] = plat::getStr("bapi", "https://v6.db.transport.rest");
     doc["rbhost"] = plat::getStr("rbhost", "");
     doc["blteam"] = plat::getInt("blteam", 0);
     doc["pollreg"] = plat::getInt("pollreg", 41);
@@ -481,9 +553,15 @@ static void apiSet() {
         plat::setBacklight((uint8_t)b);
     }
     if (server.hasArg("sound")) plat::putInt("sound", server.arg("sound").toInt() ? 1 : 0);
-    if (server.hasArg("wall")) { ui::wallOn = server.arg("wall").toInt() != 0; plat::putInt("wall", ui::wallOn ? 1 : 0); }
+    if (server.hasArg("wall")) {
+        int w = constrain(server.arg("wall").toInt(), 0, 2);
+        ui::wallOn = w != 0;
+        ui::wallCustom = w == 2;
+        plat::putInt("wall", w);
+    }
+    if (server.hasArg("apps")) { plat::putStr("apps", server.arg("apps").c_str()); apps::homeReload(); }
     if (server.hasArg("saver")) core::setSaverMinutes(constrain(server.arg("saver").toInt(), 0, 120));
-    const char* strs[4] = {"bstn", "bcon", "bapi", "rbhost"};
+    const char* strs[3] = {"bstn", "bcon", "rbhost"};
     for (auto k : strs) if (server.hasArg(k)) plat::putStr(k, server.arg(k).c_str());
     if (server.hasArg("blteam")) plat::putInt("blteam", server.arg("blteam").toInt());
     if (server.hasArg("pollreg")) plat::putInt("pollreg", server.arg("pollreg").toInt());
@@ -558,6 +636,16 @@ static void setupWeb() {
     server.on("/einfach", HTTP_GET, pageHome);
     server.on("/api/state", HTTP_GET, apiState);
     server.on("/api/set", HTTP_POST, apiSet);
+    server.on("/api/wall", HTTP_POST, []() {
+        cors();
+        if (wallOkUpload && wallSlot == 0) {  // nach dem Querformat-Bild gleich einschalten
+            ui::wallOn = true;
+            ui::wallCustom = true;
+            plat::putInt("wall", 2);
+        }
+        core::invalidate();
+        server.send(wallOkUpload ? 200 : 400, "application/json", wallOkUpload ? "{\"ok\":true}" : "{\"ok\":false}");
+    }, wallUpload);
     server.on("/api/note", HTTP_POST, []() {
         int i = server.arg("i").toInt();
         std::string t = server.arg("t").c_str();

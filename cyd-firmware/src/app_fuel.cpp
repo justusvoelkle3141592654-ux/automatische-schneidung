@@ -29,11 +29,14 @@ class Fuel : public App {
 
     float price(const Station& s) const { return kind == 0 ? s.e5 : kind == 1 ? s.e10 : s.diesel; }
 
+    bool pendingLoad = false;
     void load() {
         std::string key = plat::getStr("tkkey", "");
         if (key.empty()) { state = 4; return; }
-        if (plat::wifiState() != plat::NET_CONNECTED || plat::backgroundBusy()) { if (st.empty()) state = 3; return; }
+        if (plat::wifiState() != plat::NET_CONNECTED) { if (st.empty()) state = 3; return; }
         state = 1;
+        if (plat::backgroundBusy()) { pendingLoad = true; return; }  // spaeter nochmal (tick)
+        pendingLoad = false;
         std::string lat = plat::getStr("lat", "50.9224"), lon = plat::getStr("lon", "6.3583");
         std::string url = "https://creativecommons.tankerkoenig.de/json/list.php?lat=" + lat + "&lng=" + lon +
                           "&rad=6&sort=dist&type=all&apikey=" + key;
@@ -87,6 +90,7 @@ public:
     }
     bool animated() override { return state == 1 || sc.tick(); }
     void tick() override {
+        if (pendingLoad && !plat::backgroundBusy()) load();
         if (ready) {
             plat::lock();
             if (!incoming.empty()) { st = incoming; at = core::now; }

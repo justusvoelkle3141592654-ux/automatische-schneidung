@@ -57,10 +57,12 @@ class Warn : public App {
     int open = -1;  // aufgeklappte Warnung
     ui::Scroller sc;
 
+    bool pendingLoad = false;
     void load() {
         if (plat::wifiState() != plat::NET_CONNECTED) { state = 3; return; }
-        if (plat::backgroundBusy()) return;
         state = 1;
+        if (plat::backgroundBusy()) { pendingLoad = true; return; }  // spaeter nochmal (tick)
+        pendingLoad = false;
         int t = tab;
         std::string lat = plat::getStr("lat", "50.9224"), lon = plat::getStr("lon", "6.3583");
         int reg = plat::getInt("pollreg", 41);
@@ -215,6 +217,7 @@ public:
     }
     bool animated() override { return state == 1 || sc.tick(); }
     void tick() override {
+        if (pendingLoad && !plat::backgroundBusy()) load();
         if (!ready) return;
         plat::lock();
         if (okIn) {

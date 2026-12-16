@@ -1,27 +1,38 @@
 wifi 1
 go browser
+frames 6
+shot br_start
+tap 230 135
 frames 10
-shot br_setup
+shot br_wiki
+drag 160 200 160 60
+frames 30
+shot br_wiki2
+tap 140 15
+frames 3
+tap 20 128
+tap 55 128
+frames 2
+shot br_input
+tap 258 222
+frames 10
+shot br_search
+tap 90 46
+frames 12
+shot br_link
+tap 41 15
+frames 10
+shot br_back
+tap 303 15
+frames 4
+shot br_home2
 pref rbhost 192.168.178.20:8090
 go home
 go browser
 frames 12
-shot br_page
-tap 140 15
-frames 4
-shot br_url
-tap 20 200
-frames 2
-tap 290 15
+shot br_remote
+tap 274 15
 frames 4
 shot br_text
-tap 20 10
-frames 4
-drag 160 180 160 80
-frames 4
-tap 160 120
-frames 6
-shot br_after
 go home
 frames 4
-shot br_home

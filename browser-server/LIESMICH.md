@@ -14,9 +14,8 @@ Danach steht im Fenster z. B. `bereit: http://192.168.178.20:8090`.
 
 ## Auf dem CYD
 
-App **Browser** öffnen. Der CYD findet den Server von selbst. Klappt das nicht,
-die Adresse (z. B. `192.168.178.20:8090`) in der Begleit-App unter **Gerät →
-Remote-Browser** eintragen oder in der Browser-App direkt eintippen.
+App **Browser** öffnen. Der CYD findet den PC von selbst (gleiches WLAN) und
+schaltet auf den echten Chrome um. Ohne PC läuft der eingebaute Browser.
 
 - Tippen = klicken, nach oben/unten wischen = scrollen
 - Adressleiste antippen: Suchbegriff oder Adresse eingeben

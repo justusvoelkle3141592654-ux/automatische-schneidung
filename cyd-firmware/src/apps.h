@@ -36,6 +36,11 @@ void calendarTick();         // Termin-Erinnerungen
 std::string calendarExport();
 void calendarReload();
 App* settings();
+// Startbildschirm-Kacheln (fuer die Begleit-App)
+void homeReload();
+int tileCount();
+const char* tileKey(int i);
+const char* tileLabel(int i);
 void startNightClock();  // Nachtuhr anzeigen (zurueck per Beruehrung)
 App* calibration();
 

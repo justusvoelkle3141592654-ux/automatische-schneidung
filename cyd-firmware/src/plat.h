@@ -63,6 +63,9 @@ void serviceNetwork();  // im Hauptloop aufrufen (Webserver)
 // mDNS-Dienst im Heimnetz suchen (z.B. "cydbrowser") -> "ip:port" oder "" (Hintergrund!)
 std::string findService(const char* service);
 
+// ── Eigenes Hintergrundbild (im Flash, 320x240 bzw. 240x320 RGB565) oder nullptr
+const uint16_t* customWallpaper(bool portrait);
+
 // ── HTTP (nur aus dem Hintergrund-Task aufrufen!)
 // Leser fuer ArduinoJson & Co. (blockierend mit Timeout)
 class Reader {
@@ -79,6 +82,8 @@ public:
 int httpGet(const std::string& url, const std::function<void(Reader&, int contentLength)>& cb);
 // Laedt Antwort komplett in einen Puffer (malloc, Aufrufer gibt frei)
 int httpGetBuffer(const std::string& url, uint8_t** out, size_t* len, size_t maxLen);
+// eigener User-Agent fuer die naechsten Abrufe (nullptr = Standard)
+void httpUserAgent(const char* ua);
 
 // ── Hintergrundarbeit (Netzwerk) – laeuft auf dem zweiten CPU-Kern
 void runInBackground(std::function<void()> job);

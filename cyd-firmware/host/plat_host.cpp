@@ -113,15 +113,17 @@ static std::string fixtureFor(const std::string& url) {
         {"russianwarship", "rwr.json"},
         {"kriege.json", "kriege.json"},
         {"tankerkoenig", "fuel.json"},
-        {"/locations?", "bahnloc.json"},
-        {"/departures", "bahndep.json"},
-        {"/journeys", "bahnjour.json"},
+        {"XML_STOPFINDER_REQUEST", "efasf.json"},
+        {"XML_DM_REQUEST", "efadm.json"},
+        {"XML_TRIP_REQUEST2", "efatrip.json"},
         {"getbltable", "bltable.json"},
         {"getmatchdata", "blmatches.json"},
         {"brightsky.dev/alerts", "alerts.json"},
         {"s31fg.json", "pollen.json"},
         {"videos/list.json", "videos.json"},
         {"/frame?", "browser.jpg"},
+        {"duckduckgo.com/lite", "ddg.html"},
+        {"wikipedia.org", "wiki.html"},
         {":8090/info", "rbinfo.json"},
         {".mjpeg", "video.mjpeg"},
         {"thumb", "thumb.jpg"},
@@ -158,6 +160,8 @@ int httpGetBuffer(const std::string& url, uint8_t** out, size_t* len, size_t max
 }
 
 std::string findService(const char*) { return ""; }
+const uint16_t* customWallpaper(bool) { return nullptr; }
+void httpUserAgent(const char*) {}
 
 void runInBackground(std::function<void()> job) { job(); }
 bool backgroundBusy() { return false; }

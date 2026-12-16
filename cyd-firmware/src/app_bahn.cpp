@@ -1,9 +1,8 @@
 // Bus & Bahn: Abfahrten an Lieblingshaltestellen und Verbindungen (z.B.
-// Juelich Nord -> Dueren). Datenquelle: oeffentliche "transport.rest"-
-// Schnittstelle (HAFAS der Deutschen Bahn, ohne Schluessel). Die Adresse ist
-// einstellbar (Einstellung "bapi"), falls der Dienst umzieht oder man einen
-// eigenen betreibt. Haltestellen und Verbindungen werden ueber die Begleit-App
-// bzw. http://cyd.local eingetragen (Einstellungen "bstn" und "bcon").
+// Juelich Nord -> Dueren). Datenquelle: oeffentliche EFA-Fahrplanauskunft
+// des VRR (bundesweite DELFI-Daten mit Echtzeit, ohne Schluessel).
+// Haltestellen und Verbindungen sind voreingestellt und koennen in der
+// Begleit-App geaendert werden (Einstellungen "bstn" und "bcon").
 #include "apps.h"
 #include "plat.h"
 #include "textutil.h"
@@ -44,13 +43,24 @@ std::vector<std::string> split(const std::string& s, char sep) {
     return out;
 }
 
-int productOf(const char* p, const std::string& line) {
-    std::string s = p ? p : "";
-    if (s == "bus") return 2;
-    if (s == "suburban") return 1;
-    if (s == "nationalExpress" || s == "national") return 3;
-    if (line.rfind("Bus", 0) == 0) return 2;
+// EFA-Produktklassen -> 0 Zug, 1 S-Bahn, 2 Bus, 3 Fernverkehr
+int productOf(int cls) {
+    if (cls == 1) return 1;
+    if (cls == 5 || cls == 6 || cls == 7 || cls == 10 || cls == 11 || cls == 19) return 2;
+    if (cls == 14 || cls == 15 || cls == 16) return 3;
     return 0;
+}
+// geplante + erwartete Zeit (UTC) -> Ortszeit und Verspaetung in Minuten
+void efaTime(const char* planned, const char* est, std::string& hm, int& delay) {
+    long long p = utcSeconds(planned ? planned : ""), e = utcSeconds(est ? est : "");
+    hm = localHM(p);
+    delay = (p && e) ? (int)((e - p) / 60) : -1;
+}
+std::string lineName(JsonObject t) {
+    std::string n = t["disassembledName"] | "";
+    if (n.empty()) n = t["number"] | "";
+    if (n.empty()) n = t["name"] | "";
+    return n;
 }
 uint16_t productCol(int p) {
     switch (p) {
@@ -83,11 +93,7 @@ class Bahn : public App {
     uint32_t loadedAt = 0;
     ui::Scroller sc;
 
-    std::string api() const {
-        std::string a = plat::getStr("bapi", "https://v6.db.transport.rest");
-        while (!a.empty() && a.back() == '/') a.pop_back();
-        return a;
-    }
+    std::string api() const { return "https://efa.vrr.de/standard"; }
     void readConfig() {
         stations = split(plat::getStr("bstn", "Jülich;Düren;Jülich Nord"), ';');
         cons.clear();
@@ -99,30 +105,39 @@ class Bahn : public App {
         if (fav >= n) fav = 0;
     }
 
-    // laeuft im Hintergrund
+    // laeuft im Hintergrund: Name -> Haltestellen-ID (bester Treffer)
     static std::string resolve(const std::string& base, const std::string& name, std::string& e) {
         auto it = idCache.find(name);
         if (it != idCache.end()) return it->second;
         std::string id;
-        std::string url = base + "/locations?query=" + urlEncode(name) + "&results=1&addresses=false&poi=false";
+        std::string url = base + "/XML_STOPFINDER_REQUEST?outputFormat=rapidJSON&type_sf=any&anyObjFilter_sf=2&name_sf=" +
+                          urlEncode(name);
         int code = plat::httpGet(url, [&](plat::Reader& r, int) {
-            StaticJsonDocument<1024> filter;
-            filter[0]["id"] = true;
-            DynamicJsonDocument doc(1024);
-            if (deserializeJson(doc, r, DeserializationOption::Filter(filter))) return;
-            id = doc[0]["id"] | "";
+            StaticJsonDocument<256> filter;
+            JsonObject f = filter["locations"].createNestedObject();
+            f["id"] = true; f["isBest"] = true; f["matchQuality"] = true;
+            DynamicJsonDocument doc(6144);
+            if (deserializeJson(doc, r, DeserializationOption::Filter(filter), DeserializationOption::NestingLimit(30))) return;
+            int best = -1;
+            for (JsonObject o : doc["locations"].as<JsonArray>()) {
+                int q = o["matchQuality"] | 0;
+                if (o["isBest"] | false) q += 100000;
+                if (q > best) { best = q; id = o["id"] | ""; }
+            }
         });
-        if (id.empty()) e = code == 200 ? "Haltestelle „" + name + "“ nicht gefunden" : "Fahrplandienst nicht erreichbar";
+        if (id.empty()) e = code == 200 ? "Haltestelle „" + name + "“ nicht gefunden" : "Fahrplanauskunft nicht erreichbar";
         else idCache[name] = id;
         return id;
     }
 
+    bool pendingLoad = false;
     void load() {
         if (stations.empty() && tab == 0) { state = 3; err = "Keine Haltestelle eingetragen"; return; }
         if (cons.empty() && tab == 1) { state = 3; err = "Keine Verbindung eingetragen"; return; }
         if (plat::wifiState() != plat::NET_CONNECTED) { state = 3; err = "Kein WLAN"; return; }
-        if (plat::backgroundBusy()) return;
         state = 1;
+        if (plat::backgroundBusy()) { pendingLoad = true; return; }  // spaeter nochmal (tick)
+        pendingLoad = false;
         std::string base = api();
         int t = tab, fv = fav;
         std::string a = t == 0 ? stations[fav] : cons[fav].first;
@@ -135,62 +150,74 @@ class Bahn : public App {
             std::string ida = resolve(base, a, e);
             std::string idb = (t == 1 && !ida.empty()) ? resolve(base, b, e) : "";
             if (!ida.empty() && t == 0) {
-                std::string url = base + "/stops/" + ida + "/departures?duration=90&results=14&remarks=false";
+                std::string url = base + "/XML_DM_REQUEST?outputFormat=rapidJSON&type_dm=stop&mode=direct&useRealtime=1"
+                                         "&depType=stopEvents&limit=14&useAllStops=1&name_dm=" + urlEncode(ida);
                 code = plat::httpGet(url, [&](plat::Reader& r, int) {
                     StaticJsonDocument<1024> filter;
-                    JsonObject f = filter["departures"].createNestedObject();
-                    f["when"] = true; f["plannedWhen"] = true; f["delay"] = true; f["platform"] = true;
-                    f["direction"] = true; f["cancelled"] = true;
-                    f["line"]["name"] = true; f["line"]["product"] = true;
+                    JsonObject f = filter["stopEvents"].createNestedObject();
+                    f["departureTimePlanned"] = true; f["departureTimeEstimated"] = true; f["isCancelled"] = true;
+                    f["location"]["properties"]["platform"] = true;
+                    f["location"]["properties"]["platformName"] = true;
+                    f["transportation"]["disassembledName"] = true; f["transportation"]["number"] = true;
+                    f["transportation"]["name"] = true;
+                    f["transportation"]["destination"]["name"] = true;
+                    f["transportation"]["product"]["class"] = true;
                     DynamicJsonDocument doc(12288);
-                    if (deserializeJson(doc, r, DeserializationOption::Filter(filter))) { e = "Antwort unlesbar"; return; }
-                    for (JsonObject o : doc["departures"].as<JsonArray>()) {
+                    if (deserializeJson(doc, r, DeserializationOption::Filter(filter), DeserializationOption::NestingLimit(30))) { e = "Antwort unlesbar"; return; }
+                    for (JsonObject o : doc["stopEvents"].as<JsonArray>()) {
                         Dep d;
-                        d.time = isoTime(o["plannedWhen"] | "");
-                        d.line = o["line"]["name"] | "";
-                        d.dir = o["direction"] | "";
-                        d.platform = o["platform"] | "";
-                        if (!o["delay"].isNull()) d.delay = ((int)(o["delay"] | 0) + 30) / 60;
-                        d.cancelled = o["cancelled"] | false;
-                        d.product = productOf(o["line"]["product"], d.line);
+                        efaTime(o["departureTimePlanned"], o["departureTimeEstimated"], d.time, d.delay);
+                        d.line = lineName(o["transportation"]);
+                        d.dir = o["transportation"]["destination"]["name"] | "";
+                        d.platform = o["location"]["properties"]["platformName"] | "";
+                        if (d.platform.empty()) d.platform = o["location"]["properties"]["platform"] | "";
+                        d.cancelled = o["isCancelled"] | false;
+                        d.product = productOf(o["transportation"]["product"]["class"] | 0);
                         dv.push_back(d);
                     }
                 });
             } else if (!ida.empty() && !idb.empty()) {
-                std::string url = base + "/journeys?from=" + ida + "&to=" + idb +
-                                  "&results=5&stopovers=false&remarks=false&polylines=false&tickets=false";
+                std::string url = base + "/XML_TRIP_REQUEST2?outputFormat=rapidJSON&type_origin=any&type_destination=any"
+                                         "&useRealtime=1&calcNumberOfTrips=5&genC=0&genP=0&name_origin=" +
+                                  urlEncode(ida) + "&name_destination=" + urlEncode(idb);
                 code = plat::httpGet(url, [&](plat::Reader& r, int) {
                     StaticJsonDocument<1024> filter;
                     JsonObject f = filter["journeys"][0]["legs"].createNestedObject();
                     f["origin"]["name"] = true; f["destination"]["name"] = true;
-                    f["plannedDeparture"] = true; f["departureDelay"] = true;
-                    f["plannedArrival"] = true; f["arrivalDelay"] = true;
-                    f["departurePlatform"] = true; f["walking"] = true; f["cancelled"] = true;
-                    f["line"]["name"] = true; f["line"]["product"] = true;
+                    f["origin"]["departureTimePlanned"] = true; f["origin"]["departureTimeEstimated"] = true;
+                    f["destination"]["arrivalTimePlanned"] = true; f["destination"]["arrivalTimeEstimated"] = true;
+                    f["origin"]["properties"]["platform"] = true;
+                    f["origin"]["properties"]["platformName"] = true;
+                    f["isCancelled"] = true;
+                    f["transportation"]["disassembledName"] = true; f["transportation"]["number"] = true;
+                    f["transportation"]["name"] = true;
+                    f["transportation"]["product"]["class"] = true;
                     DynamicJsonDocument doc(16384);
-                    if (deserializeJson(doc, r, DeserializationOption::Filter(filter))) { e = "Antwort unlesbar"; return; }
+                    auto er = deserializeJson(doc, r, DeserializationOption::Filter(filter), DeserializationOption::NestingLimit(30));
+                    if (er) { e = std::string("Antwort unlesbar (") + er.c_str() + ")"; return; }
                     for (JsonObject jo : doc["journeys"].as<JsonArray>()) {
                         Journey j;
                         for (JsonObject o : jo["legs"].as<JsonArray>()) {
                             Leg l;
                             l.from = o["origin"]["name"] | "";
                             l.to = o["destination"]["name"] | "";
-                            l.dep = isoTime(o["plannedDeparture"] | "");
-                            l.arr = isoTime(o["plannedArrival"] | "");
-                            if (!o["departureDelay"].isNull()) l.depDelay = ((int)(o["departureDelay"] | 0) + 30) / 60;
-                            if (!o["arrivalDelay"].isNull()) l.arrDelay = ((int)(o["arrivalDelay"] | 0) + 30) / 60;
-                            l.platform = o["departurePlatform"] | "";
-                            l.walking = o["walking"] | false;
-                            l.cancelled = o["cancelled"] | false;
-                            l.line = o["line"]["name"] | "";
-                            l.product = productOf(o["line"]["product"], l.line);
+                            efaTime(o["origin"]["departureTimePlanned"], o["origin"]["departureTimeEstimated"], l.dep, l.depDelay);
+                            efaTime(o["destination"]["arrivalTimePlanned"], o["destination"]["arrivalTimeEstimated"], l.arr,
+                                    l.arrDelay);
+                            l.platform = o["origin"]["properties"]["platformName"] | "";
+                            if (l.platform.empty()) l.platform = o["origin"]["properties"]["platform"] | "";
+                            int cls = o["transportation"]["product"]["class"] | 0;
+                            l.walking = cls >= 97 || o["transportation"]["product"].isNull();
+                            l.cancelled = o["isCancelled"] | false;
+                            l.line = lineName(o["transportation"]);
+                            l.product = productOf(cls);
                             j.legs.push_back(l);
                         }
                         if (!j.legs.empty()) jv.push_back(j);
                     }
                 });
             }
-            if (e.empty() && code != 200) e = "Fahrplandienst nicht erreichbar";
+            if (e.empty() && code != 200) e = "Fahrplanauskunft nicht erreichbar";
             plat::lock();
             depsIn = dv;
             joursIn = jv;
@@ -339,6 +366,7 @@ public:
             if (ok) loadedAt = core::now;
             core::invalidate();
         }
+        if (pendingLoad && !plat::backgroundBusy()) load();
         // jede Minute neu laden, solange die App offen ist
         if (state == 2 && core::now - loadedAt > 60000 && detail < 0) load();
     }
