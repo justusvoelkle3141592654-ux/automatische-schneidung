@@ -264,6 +264,43 @@ void icon(Gfx& g, IconId id, float cx, float cy, float s, uint16_t c) {
             g.fillCircle(P(12, 12), 1.8f * u, c);
             g.fillCircle(P(16, 16), 1.8f * u, c);
             break;
+        case IC_TRAIN:
+            g.roundRect((int)(cx - 7 * u), (int)(cy - 9 * u), (int)(14 * u), (int)(15 * u), (int)(3 * u), c, (int)(1.8f * u + 0.5f));
+            g.fillRect((int)(cx - 5 * u), (int)(cy - 6 * u), (int)(10 * u), (int)(4 * u), c);
+            g.fillCircle(P(9, 14), 1.4f * u, c);
+            g.fillCircle(P(15, 14), 1.4f * u, c);
+            g.line(P(9, 18), P(7, 21), lw, c);
+            g.line(P(15, 18), P(17, 21), lw, c);
+            break;
+        case IC_BALL: {
+            g.ring(cx, cy, 9 * u, 1.8f * u, c);
+            float pent[10];
+            for (int k = 0; k < 5; k++) {
+                float a = k * 1.2566f;
+                pent[k * 2] = cx + sinf(a) * 3.6f * u; pent[k * 2 + 1] = cy - cosf(a) * 3.6f * u;
+            }
+            g.fillPoly(pent, 5, c);
+            for (int k = 0; k < 5; k++) {
+                float a = k * 1.2566f;
+                g.line(cx + sinf(a) * 3.6f * u, cy - cosf(a) * 3.6f * u, cx + sinf(a) * 8 * u, cy - cosf(a) * 8 * u, 1.4f * u, c);
+            }
+            break;
+        }
+        case IC_ALERT: {
+            float tri[6] = {P(12, 3.5f), P(21, 19.5f), P(3, 19.5f)};
+            g.fillPoly(tri, 3, c);
+            g.line(P(12, 9), P(12, 14), 2.2f * u, rgb(200, 60, 60));
+            g.fillCircle(P(12, 16.8f), 1.3f * u, rgb(200, 60, 60));
+            break;
+        }
+        case IC_CAL:
+            g.roundRect((int)(cx - 9 * u), (int)(cy - 7 * u), (int)(18 * u), (int)(16 * u), (int)(2 * u), c, (int)(1.8f * u + 0.5f));
+            g.fillRect((int)(cx - 9 * u), (int)(cy - 7 * u), (int)(18 * u), (int)(4.5f * u), c);
+            g.line(P(8, 3), P(8, 7), lw, c);
+            g.line(P(16, 3), P(16, 7), lw, c);
+            g.fillRect((int)(cx - 5 * u), (int)(cy + 1 * u), (int)(3 * u), (int)(3 * u), c);
+            g.fillRect((int)(cx + 0 * u), (int)(cy + 1 * u), (int)(3 * u), (int)(3 * u), c);
+            break;
         case IC_BACK:
             g.line(P(15, 5), P(8, 12), lw * 1.2f, c);
             g.line(P(8, 12), P(15, 19), lw * 1.2f, c);

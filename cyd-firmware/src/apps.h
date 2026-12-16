@@ -27,6 +27,13 @@ App* quiz();
 App* game2048();
 App* sudoku();
 App* dice();
+App* bahn();
+App* sport();
+App* warn();
+App* calendar();
+void calendarTick();         // Termin-Erinnerungen
+std::string calendarExport();
+void calendarReload();
 App* settings();
 void startNightClock();  // Nachtuhr anzeigen (zurueck per Beruehrung)
 App* calibration();

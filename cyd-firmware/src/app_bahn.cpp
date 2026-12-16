@@ -1,0 +1,430 @@
+// Bus & Bahn: Abfahrten an Lieblingshaltestellen und Verbindungen (z.B.
+// Juelich Nord -> Dueren). Datenquelle: oeffentliche "transport.rest"-
+// Schnittstelle (HAFAS der Deutschen Bahn, ohne Schluessel). Die Adresse ist
+// einstellbar (Einstellung "bapi"), falls der Dienst umzieht oder man einen
+// eigenen betreibt. Haltestellen und Verbindungen werden ueber die Begleit-App
+// bzw. http://cyd.local eingetragen (Einstellungen "bstn" und "bcon").
+#include "apps.h"
+#include "plat.h"
+#include "textutil.h"
+#include <ArduinoJson.h>
+#include <map>
+#include <stdio.h>
+#include <vector>
+
+namespace {
+
+struct Dep {
+    std::string time, line, dir, platform;
+    int delay = -1;  // Minuten, -1 unbekannt
+    int product = 0; // 0 Zug, 1 S-Bahn, 2 Bus, 3 Fernverkehr
+    bool cancelled = false;
+};
+struct Leg {
+    std::string from, to, dep, arr, line, platform;
+    int depDelay = -1, arrDelay = -1, product = 0;
+    bool walking = false, cancelled = false;
+};
+struct Journey {
+    std::vector<Leg> legs;
+};
+
+std::vector<std::string> split(const std::string& s, char sep) {
+    std::vector<std::string> out;
+    size_t a = 0;
+    while (a <= s.size()) {
+        size_t b = s.find(sep, a);
+        if (b == std::string::npos) b = s.size();
+        std::string t = s.substr(a, b - a);
+        while (!t.empty() && t[0] == ' ') t.erase(0, 1);
+        while (!t.empty() && t.back() == ' ') t.pop_back();
+        if (!t.empty()) out.push_back(t);
+        a = b + 1;
+    }
+    return out;
+}
+
+int productOf(const char* p, const std::string& line) {
+    std::string s = p ? p : "";
+    if (s == "bus") return 2;
+    if (s == "suburban") return 1;
+    if (s == "nationalExpress" || s == "national") return 3;
+    if (line.rfind("Bus", 0) == 0) return 2;
+    return 0;
+}
+uint16_t productCol(int p) {
+    switch (p) {
+        case 1: return rgb(40, 170, 90);
+        case 2: return rgb(160, 60, 160);
+        case 3: return rgb(230, 60, 60);
+        default: return rgb(60, 110, 220);
+    }
+}
+int minutesOf(const std::string& hhmm) {
+    if (hhmm.size() < 5) return 0;
+    return atoi(hhmm.substr(0, 2).c_str()) * 60 + atoi(hhmm.substr(3, 2).c_str());
+}
+
+// Station-Namen -> ID (wird pro Sitzung zwischengespeichert)
+std::map<std::string, std::string> idCache;
+
+class Bahn : public App {
+    int tab = 0;     // 0 Abfahrten, 1 Verbindungen
+    int fav = 0;     // gewaehlte Haltestelle / Verbindung
+    int detail = -1; // geoeffnete Verbindung
+    std::vector<std::string> stations;              // Namen
+    std::vector<std::pair<std::string, std::string>> cons;  // von, nach
+    std::vector<Dep> deps, depsIn;
+    std::vector<Journey> jours, joursIn;
+    volatile bool ready = false;
+    int inTab = 0, inFav = 0;
+    volatile int state = 0;  // 0 nie, 1 laedt, 2 ok, 3 Fehler
+    std::string err, errIn;
+    uint32_t loadedAt = 0;
+    ui::Scroller sc;
+
+    std::string api() const {
+        std::string a = plat::getStr("bapi", "https://v6.db.transport.rest");
+        while (!a.empty() && a.back() == '/') a.pop_back();
+        return a;
+    }
+    void readConfig() {
+        stations = split(plat::getStr("bstn", "Jülich;Düren;Jülich Nord"), ';');
+        cons.clear();
+        for (auto& c : split(plat::getStr("bcon", "Jülich Nord>Düren;Düren>Jülich Nord"), ';')) {
+            auto p = split(c, '>');
+            if (p.size() == 2) cons.push_back({p[0], p[1]});
+        }
+        int n = tab == 0 ? (int)stations.size() : (int)cons.size();
+        if (fav >= n) fav = 0;
+    }
+
+    // laeuft im Hintergrund
+    static std::string resolve(const std::string& base, const std::string& name, std::string& e) {
+        auto it = idCache.find(name);
+        if (it != idCache.end()) return it->second;
+        std::string id;
+        std::string url = base + "/locations?query=" + urlEncode(name) + "&results=1&addresses=false&poi=false";
+        int code = plat::httpGet(url, [&](plat::Reader& r, int) {
+            StaticJsonDocument<1024> filter;
+            filter[0]["id"] = true;
+            DynamicJsonDocument doc(1024);
+            if (deserializeJson(doc, r, DeserializationOption::Filter(filter))) return;
+            id = doc[0]["id"] | "";
+        });
+        if (id.empty()) e = code == 200 ? "Haltestelle „" + name + "“ nicht gefunden" : "Fahrplandienst nicht erreichbar";
+        else idCache[name] = id;
+        return id;
+    }
+
+    void load() {
+        if (stations.empty() && tab == 0) { state = 3; err = "Keine Haltestelle eingetragen"; return; }
+        if (cons.empty() && tab == 1) { state = 3; err = "Keine Verbindung eingetragen"; return; }
+        if (plat::wifiState() != plat::NET_CONNECTED) { state = 3; err = "Kein WLAN"; return; }
+        if (plat::backgroundBusy()) return;
+        state = 1;
+        std::string base = api();
+        int t = tab, fv = fav;
+        std::string a = t == 0 ? stations[fav] : cons[fav].first;
+        std::string b = t == 0 ? "" : cons[fav].second;
+        plat::runInBackground([this, base, t, fv, a, b]() {
+            std::string e;
+            std::vector<Dep> dv;
+            std::vector<Journey> jv;
+            int code = 0;
+            std::string ida = resolve(base, a, e);
+            std::string idb = (t == 1 && !ida.empty()) ? resolve(base, b, e) : "";
+            if (!ida.empty() && t == 0) {
+                std::string url = base + "/stops/" + ida + "/departures?duration=90&results=14&remarks=false";
+                code = plat::httpGet(url, [&](plat::Reader& r, int) {
+                    StaticJsonDocument<1024> filter;
+                    JsonObject f = filter["departures"].createNestedObject();
+                    f["when"] = true; f["plannedWhen"] = true; f["delay"] = true; f["platform"] = true;
+                    f["direction"] = true; f["cancelled"] = true;
+                    f["line"]["name"] = true; f["line"]["product"] = true;
+                    DynamicJsonDocument doc(12288);
+                    if (deserializeJson(doc, r, DeserializationOption::Filter(filter))) { e = "Antwort unlesbar"; return; }
+                    for (JsonObject o : doc["departures"].as<JsonArray>()) {
+                        Dep d;
+                        d.time = isoTime(o["plannedWhen"] | "");
+                        d.line = o["line"]["name"] | "";
+                        d.dir = o["direction"] | "";
+                        d.platform = o["platform"] | "";
+                        if (!o["delay"].isNull()) d.delay = ((int)(o["delay"] | 0) + 30) / 60;
+                        d.cancelled = o["cancelled"] | false;
+                        d.product = productOf(o["line"]["product"], d.line);
+                        dv.push_back(d);
+                    }
+                });
+            } else if (!ida.empty() && !idb.empty()) {
+                std::string url = base + "/journeys?from=" + ida + "&to=" + idb +
+                                  "&results=5&stopovers=false&remarks=false&polylines=false&tickets=false";
+                code = plat::httpGet(url, [&](plat::Reader& r, int) {
+                    StaticJsonDocument<1024> filter;
+                    JsonObject f = filter["journeys"][0]["legs"].createNestedObject();
+                    f["origin"]["name"] = true; f["destination"]["name"] = true;
+                    f["plannedDeparture"] = true; f["departureDelay"] = true;
+                    f["plannedArrival"] = true; f["arrivalDelay"] = true;
+                    f["departurePlatform"] = true; f["walking"] = true; f["cancelled"] = true;
+                    f["line"]["name"] = true; f["line"]["product"] = true;
+                    DynamicJsonDocument doc(16384);
+                    if (deserializeJson(doc, r, DeserializationOption::Filter(filter))) { e = "Antwort unlesbar"; return; }
+                    for (JsonObject jo : doc["journeys"].as<JsonArray>()) {
+                        Journey j;
+                        for (JsonObject o : jo["legs"].as<JsonArray>()) {
+                            Leg l;
+                            l.from = o["origin"]["name"] | "";
+                            l.to = o["destination"]["name"] | "";
+                            l.dep = isoTime(o["plannedDeparture"] | "");
+                            l.arr = isoTime(o["plannedArrival"] | "");
+                            if (!o["departureDelay"].isNull()) l.depDelay = ((int)(o["departureDelay"] | 0) + 30) / 60;
+                            if (!o["arrivalDelay"].isNull()) l.arrDelay = ((int)(o["arrivalDelay"] | 0) + 30) / 60;
+                            l.platform = o["departurePlatform"] | "";
+                            l.walking = o["walking"] | false;
+                            l.cancelled = o["cancelled"] | false;
+                            l.line = o["line"]["name"] | "";
+                            l.product = productOf(o["line"]["product"], l.line);
+                            j.legs.push_back(l);
+                        }
+                        if (!j.legs.empty()) jv.push_back(j);
+                    }
+                });
+            }
+            if (e.empty() && code != 200) e = "Fahrplandienst nicht erreichbar";
+            plat::lock();
+            depsIn = dv;
+            joursIn = jv;
+            errIn = e;
+            inTab = t; inFav = fv;
+            ready = true;
+            plat::unlock();
+            core::invalidate();
+        });
+    }
+
+    int listTop() const { return 102; }
+    void tabRect(int i, int& x, int& y, int& w, int& h) const {
+        w = (SCR_W - 28) / 2; h = 26;
+        x = 12 + i * (w + 4); y = 42;
+    }
+    int favCount() const { return tab == 0 ? (int)stations.size() : (int)cons.size(); }
+    std::string favLabel(int i) const {
+        if (tab == 0) return stations[i];
+        return cons[i].first + " → " + cons[i].second;
+    }
+    // Lieblings-Chips nebeneinander (Breite nach Text)
+    void favRect(int i, int& x, int& w) const {
+        x = 12;
+        for (int k = 0; k <= i; k++) {
+            int tw = textWidth(favLabel(k), F_SMALL) + 20;
+            int maxW = tab == 0 ? 110 : SCR_W - 24;
+            if (tw > maxW) tw = maxW;
+            if (k == i) { w = tw; return; }
+            x += tw + 6;
+        }
+    }
+
+    void delayText(Gfx& g, int x, int y, int d, Align al) {
+        if (d < 0) return;
+        char b[8];
+        snprintf(b, sizeof b, "+%d", d);
+        g.text(x, y, b, F_SMALL, d >= 5 ? col::BAD : (d > 0 ? col::WARN : col::GOOD), al);
+    }
+    void lineBadge(Gfx& g, int x, int y, int w, const std::string& line, int product) {
+        g.fillRoundRect(x, y, w, 18, 5, productCol(product));
+        g.textFit(x + w / 2, y + 2, line.c_str(), w - 4, F_SMALL, col::WHITE, AL_CENTER);
+    }
+
+    void drawDeps(Gfx& g, int y0) {
+        int y = y0 - (int)sc.offset;
+        for (auto& d : deps) {
+            if (g.visible(0, y, SCR_W, 38)) {
+                ui::glass(g, 8, y, SCR_W - 16, 34, 10, 190);
+                uint16_t tc = d.cancelled ? col::DIM : col::TEXT;
+                g.text(16, y + 8, d.time, F_BODYB, tc);
+                if (d.cancelled) g.fillRect(16, y + 16, textWidth(d.time, F_BODYB), 2, col::BAD);
+                else delayText(g, 56, y + 10, d.delay, AL_LEFT);
+                lineBadge(g, 82, y + 8, 58, d.line, d.product);
+                int rx = SCR_W - 16;
+                if (d.cancelled) g.text(rx, y + 10, "fällt aus", F_SMALL, col::BAD, AL_RIGHT);
+                else if (!d.platform.empty()) g.text(rx, y + 10, ("Gl. " + d.platform).c_str(), F_SMALL, col::MUTE, AL_RIGHT);
+                g.textFit(148, y + 9, d.dir.c_str(), rx - 148 - 40, F_BODY, tc);
+            }
+            y += 38;
+        }
+        sc.contentH = (int)deps.size() * 38 + 6;
+    }
+
+    void drawJours(Gfx& g, int y0) {
+        int y = y0 - (int)sc.offset;
+        for (auto& j : jours) {
+            if (g.visible(0, y, SCR_W, 54)) {
+                const Leg& a = j.legs.front();
+                const Leg& z = j.legs.back();
+                ui::glass(g, 8, y, SCR_W - 16, 50, 10, 190);
+                bool canc = false;
+                for (auto& l : j.legs) canc |= l.cancelled;
+                std::string t = a.dep + " → " + z.arr;
+                g.text(16, y + 6, t, F_MED, canc ? col::DIM : col::TEXT);
+                int tw = textWidth(t, F_MED);
+                delayText(g, 20 + tw, y + 9, a.depDelay > 0 ? a.depDelay : z.arrDelay, AL_LEFT);
+                int dur = minutesOf(z.arr) - minutesOf(a.dep);
+                if (dur < 0) dur += 1440;
+                char b[40];
+                int changes = -1;
+                for (auto& l : j.legs) if (!l.walking) changes++;
+                if (changes < 0) changes = 0;
+                snprintf(b, sizeof b, "%d Min · %s", dur, changes == 0 ? "direkt" : (std::to_string(changes) + "× umsteigen").c_str());
+                g.text(SCR_W - 16, y + 9, canc ? "fällt aus" : b, F_SMALL, canc ? col::BAD : col::MUTE, AL_RIGHT);
+                int x = 16;
+                for (auto& l : j.legs) {
+                    if (l.walking) continue;
+                    int w = textWidth(l.line, F_SMALL) + 12;
+                    if (x + w > SCR_W - 16) break;
+                    lineBadge(g, x, y + 28, w, l.line, l.product);
+                    x += w + 4;
+                }
+            }
+            y += 56;
+        }
+        sc.contentH = (int)jours.size() * 56 + 6;
+    }
+
+    void drawDetail(Gfx& g) {
+        const Journey& j = jours[detail];
+        int y = 46 - (int)sc.offset;
+        for (auto& l : j.legs) {
+            if (l.walking) {
+                if (g.visible(0, y, SCR_W, 24)) g.text(28, y + 4, ("zu Fuß nach " + l.to).c_str(), F_SMALL, col::MUTE);
+                y += 24;
+                continue;
+            }
+            if (g.visible(0, y, SCR_W, 76)) {
+                ui::glass(g, 8, y, SCR_W - 16, 72, 10, 195);
+                g.fillRoundRect(16, y + 10, 4, 52, 2, productCol(l.product));
+                g.text(28, y + 6, l.dep, F_BODYB, col::TEXT);
+                delayText(g, 70, y + 8, l.depDelay, AL_LEFT);
+                g.textFit(100, y + 6, l.from.c_str(), SCR_W - 170, F_BODY, col::TEXT);
+                if (!l.platform.empty()) g.text(SCR_W - 16, y + 8, ("Gl. " + l.platform).c_str(), F_SMALL, col::MUTE, AL_RIGHT);
+                lineBadge(g, 28, y + 28, textWidth(l.line, F_SMALL) + 14, l.line, l.product);
+                g.text(28, y + 50, l.arr, F_BODYB, col::TEXT);
+                delayText(g, 70, y + 52, l.arrDelay, AL_LEFT);
+                g.textFit(100, y + 50, l.to.c_str(), SCR_W - 120, F_BODY, col::TEXT);
+            }
+            y += 78;
+        }
+        sc.contentH = y + (int)sc.offset - 46;
+    }
+
+public:
+    const char* name() override { return "Bahn"; }
+    bool portraitOK() override { return true; }
+    void enter() override {
+        readConfig();
+        sc.reset();
+        detail = -1;
+        if (state != 1 && (core::now - loadedAt > 60000 || loadedAt == 0)) load();
+    }
+    bool animated() override { return state == 1 || sc.tick(); }
+    void tick() override {
+        if (ready) {
+            plat::lock();
+            bool mine = inTab == tab && inFav == fav;
+            if (mine) { deps = depsIn; jours = joursIn; err = errIn; }
+            ready = false;
+            plat::unlock();
+            if (!mine) { state = 0; load(); return; }
+            bool ok = err.empty() && (tab == 0 ? !deps.empty() : !jours.empty());
+            state = ok ? 2 : 3;
+            if (ok) loadedAt = core::now;
+            core::invalidate();
+        }
+        // jede Minute neu laden, solange die App offen ist
+        if (state == 2 && core::now - loadedAt > 60000 && detail < 0) load();
+    }
+    void draw(Gfx& g) override {
+        if (detail >= 0 && detail < (int)jours.size()) {
+            ui::header(g, "Verbindung");
+            g.setClip(0, 40, SCR_W, SCR_H - 40);
+            sc.viewH = SCR_H - 46;
+            drawDetail(g);
+            g.resetClip();
+            return;
+        }
+        ui::header(g, "Bus & Bahn");
+        const char* T[2] = {"Abfahrten", "Verbindungen"};
+        for (int i = 0; i < 2; i++) {
+            int x, y, w, h;
+            tabRect(i, x, y, w, h);
+            ui::pill(g, x, y, w, h, T[i], tab == i);
+        }
+        for (int i = 0; i < favCount(); i++) {
+            int x, w;
+            favRect(i, x, w);
+            if (x + w > SCR_W - 8) break;
+            bool on = fav == i;
+            if (on) g.fillRoundRect(x, 74, w, 22, 11, rgb(255, 255, 255));
+            else g.fillRoundRectA(x, 74, w, 22, 11, rgb(0, 0, 0), 120);
+            g.textFit(x + w / 2, 79, favLabel(i).c_str(), w - 12, F_SMALL, on ? rgb(20, 26, 46) : col::TEXT, AL_CENTER);
+        }
+        int y0 = listTop();
+        bool empty = tab == 0 ? deps.empty() : jours.empty();
+        if (empty || state == 3) {
+            if (state == 1) {
+                ui::spinner(g, SCR_W / 2, y0 + 50, 14, col::ACCENT);
+                g.text(SCR_W / 2, y0 + 76, "Lade Fahrplan ...", F_BODY, col::MUTE, AL_CENTER);
+            } else if (state == 3) {
+                std::string sub = err + ". Tippe zum erneuten Versuchen.";
+                ui::emptyState(g, "Keine Fahrplandaten", sub.c_str(), y0 + 20);
+            }
+            return;
+        }
+        g.setClip(0, y0 - 2, SCR_W, SCR_H - y0 + 2);
+        sc.viewH = SCR_H - y0;
+        if (tab == 0) drawDeps(g, y0);
+        else drawJours(g, y0);
+        g.resetClip();
+        if (state == 1) ui::spinner(g, SCR_W - 20, 85, 7, col::ACCENT);
+    }
+    void onTouch(const TouchEv& e) override {
+        if (ui::backHit(e)) {
+            if (detail >= 0) { detail = -1; sc.reset(); core::invalidate(); }
+            else core::home();
+            return;
+        }
+        if (detail >= 0) { sc.handle(e); return; }
+        if (e.type == TouchEv::TAP && e.y >= 38 && e.y < 72) {
+            for (int i = 0; i < 2; i++) {
+                int x, y, w, h;
+                tabRect(i, x, y, w, h);
+                if (hit(e, x, y - 4, w, h + 8) && tab != i) {
+                    tab = i; fav = 0; sc.reset();
+                    deps.clear(); jours.clear();
+                    load();
+                }
+            }
+            core::invalidate();
+            return;
+        }
+        if (e.type == TouchEv::TAP && e.y >= 72 && e.y < 100) {
+            for (int i = 0; i < favCount(); i++) {
+                int x, w;
+                favRect(i, x, w);
+                if (e.x >= x && e.x < x + w && fav != i) { fav = i; sc.reset(); deps.clear(); jours.clear(); load(); }
+            }
+            core::invalidate();
+            return;
+        }
+        if (e.y0 < listTop()) return;
+        if (state == 3 && e.type == TouchEv::TAP) { load(); core::invalidate(); return; }
+        bool used = sc.handle(e);
+        if (!used && e.type == TouchEv::TAP && tab == 1) {
+            int i = (e.y - listTop() + (int)sc.offset) / 56;
+            if (i >= 0 && i < (int)jours.size()) { detail = i; sc.reset(); core::invalidate(); }
+        }
+    }
+};
+Bahn inst;
+}  // namespace
+
+App* apps::bahn() { return &inst; }

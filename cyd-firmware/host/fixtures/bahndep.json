@@ -1,0 +1,7 @@
+{"departures":[
+{"tripId":"a","when":"2026-12-16T14:12:00+01:00","plannedWhen":"2026-12-16T14:10:00+01:00","delay":120,"platform":"1","direction":"Düren","line":{"name":"RB 21","product":"regional"},"remarks":[{"type":"hint","text":"Fahrradmitnahme möglich"}]},
+{"tripId":"b","when":"2026-12-16T14:24:00+01:00","plannedWhen":"2026-12-16T14:24:00+01:00","delay":0,"platform":"2","direction":"Linnich","line":{"name":"RB 21","product":"regional"}},
+{"tripId":"c","when":null,"plannedWhen":"2026-12-16T14:31:00+01:00","delay":null,"cancelled":true,"platform":null,"direction":"Aachen Bushof","line":{"name":"Bus SB11","product":"bus"}},
+{"tripId":"d","when":"2026-12-16T14:40:00+01:00","plannedWhen":"2026-12-16T14:40:00+01:00","delay":0,"platform":"1","direction":"Düren","line":{"name":"RB 21","product":"regional"}},
+{"tripId":"e","when":"2026-12-16T14:47:00+01:00","plannedWhen":"2026-12-16T14:42:00+01:00","delay":300,"platform":null,"direction":"Jülich Nord","line":{"name":"Bus 220","product":"bus"}}
+]}

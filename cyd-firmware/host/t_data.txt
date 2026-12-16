@@ -1,0 +1,55 @@
+frames 3
+shot d_home
+go bahn
+frames 5
+shot d_bahn
+tap 230 55
+frames 5
+shot d_bahn_con
+tap 160 150
+frames 3
+shot d_bahn_detail
+go sport
+frames 5
+shot d_sport
+tap 230 55
+frames 5
+shot d_table
+tap 100 140
+frames 3
+shot d_table_fav
+go warn
+frames 5
+tap 100 100
+frames 3
+shot d_warn
+tap 230 55
+frames 5
+shot d_pollen
+go cal
+frames 3
+shot d_cal
+tap 270 215
+frames 3
+tap 30 160
+tap 60 160
+tap 90 160
+frames 3
+shot d_cal_add
+tap 300 220
+frames 5
+shot d_cal2
+rot 1
+go cal
+frames 3
+shot p_cal
+go bahn
+frames 3
+shot p_bahn
+go warn
+tap 180 55
+frames 3
+shot p_pollen
+go sport
+frames 3
+shot p_sport
