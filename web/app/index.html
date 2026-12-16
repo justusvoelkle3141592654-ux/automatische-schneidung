@@ -225,6 +225,9 @@ a{color:var(--acc)}
       <div class="small muted" style="margin-top:6px">Der Schlüssel wird nur auf dem CYD gespeichert.</div>
       <label>Fahrplan-Dienst</label>
       <div class="row"><input id="sApi" class="grow" placeholder="https://v6.db.transport.rest"><button class="ghost" onclick="saveApi()">Speichern</button></div>
+      <label>Remote-Browser (PC im Heimnetz)</label>
+      <div class="row"><input id="sRb" class="grow" placeholder="leer = automatisch suchen, z.B. 192.168.178.20:8090"><button class="ghost" onclick="saveRb()">Speichern</button></div>
+      <div class="small muted" style="margin-top:6px">Auf dem PC muss der CYD Browser-Server laufen (Download auf der Webseite).</div>
     </div>
 
     <h3>Info</h3>
@@ -500,7 +503,7 @@ function fillDevice() {
   if (!dev) return;
   $("#sBright").value = dev.bright; $("#sRot").value = dev.rot; $("#sWall").checked = !!dev.wall;
   $("#sSaver").value = dev.saver; $("#sSound").checked = !!dev.sound; $("#sCity").value = dev.city || "";
-  $("#sPoll").value = dev.pollreg; $("#sApi").value = dev.bapi || ""; $("#sTeam").value = dev.blteam || 0;
+  $("#sPoll").value = dev.pollreg; $("#sApi").value = dev.bapi || ""; $("#sRb").value = dev.rbhost || ""; $("#sTeam").value = dev.blteam || 0;
   $("#sKey").value = ""; $("#sKey").placeholder = dev.tkkey ? "••• gespeichert – zum Ändern neu eingeben" : "kostenlos auf creativecommons.tankerkoenig.de";
   $("#connInfo").innerHTML = "Verbunden mit <b>" + esc(host) + "</b>";
   $("#devInfo").innerHTML = `<div class="set"><div class="t"><div>Version</div></div><div>${esc(dev.version)}</div></div>
@@ -520,6 +523,7 @@ async function saveCity() {
   try { const r = await api("/api/city", {city: $("#sCity").value}); toast(r.ok ? "Ort: " + r.name : "Ort nicht gefunden"); refresh(); } catch (e) { toast("CYD nicht erreichbar"); }
 }
 function saveKey() { const k = $("#sKey").value.trim(); if (k.length < 20) return toast("Schlüssel unvollständig"); setDev({key: k}, "Schlüssel gespeichert"); }
+function saveRb() { setDev({rbhost: $("#sRb").value.trim()}, "Browser-Server gespeichert"); }
 function saveApi() { const v = $("#sApi").value.trim(); store.set("bapi", v || "https://v6.db.transport.rest"); setDev({bapi: v}, "Fahrplan-Dienst gespeichert"); }
 
 // ───── Start

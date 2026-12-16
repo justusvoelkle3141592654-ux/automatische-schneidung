@@ -17,6 +17,7 @@ struct Tile {
 const Tile TILES[] = {
     {"Nachrichten", ui::IC_NEWS, rgb(255, 94, 98), rgb(214, 40, 80), apps::news},
     {"Wetter", ui::IC_WEATHER, rgb(70, 160, 255), rgb(40, 90, 230), apps::weather},
+    {"Browser", ui::IC_WEB, rgb(80, 200, 255), rgb(40, 110, 220), apps::browser},
     {"Bahn", ui::IC_TRAIN, rgb(240, 80, 80), rgb(180, 30, 50), apps::bahn},
     {"Kalender", ui::IC_CAL, rgb(255, 120, 110), rgb(220, 70, 90), apps::calendar},
     {"Uhr", ui::IC_CLOCK, rgb(80, 220, 170), rgb(20, 160, 130), apps::clock},

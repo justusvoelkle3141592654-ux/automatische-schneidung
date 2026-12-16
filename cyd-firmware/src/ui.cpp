@@ -301,6 +301,14 @@ void icon(Gfx& g, IconId id, float cx, float cy, float s, uint16_t c) {
             g.fillRect((int)(cx - 5 * u), (int)(cy + 1 * u), (int)(3 * u), (int)(3 * u), c);
             g.fillRect((int)(cx + 0 * u), (int)(cy + 1 * u), (int)(3 * u), (int)(3 * u), c);
             break;
+        case IC_WEB:  // Globus
+            g.ring(cx, cy, 9.5f * u, lw, c);
+            g.line(P(2.5f, 12), P(21.5f, 12), lw * 0.8f, c);
+            g.line(P(4, 7), P(20, 7), lw * 0.7f, c);
+            g.line(P(4, 17), P(20, 17), lw * 0.7f, c);
+            g.arc(cx + 9 * u, cy, 12 * u, lw * 0.8f, 230, 310, c);
+            g.arc(cx - 9 * u, cy, 12 * u, lw * 0.8f, 50, 130, c);
+            break;
         case IC_BACK:
             g.line(P(15, 5), P(8, 12), lw * 1.2f, c);
             g.line(P(8, 12), P(15, 19), lw * 1.2f, c);

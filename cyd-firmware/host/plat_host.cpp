@@ -121,6 +121,8 @@ static std::string fixtureFor(const std::string& url) {
         {"brightsky.dev/alerts", "alerts.json"},
         {"s31fg.json", "pollen.json"},
         {"videos/list.json", "videos.json"},
+        {"/frame?", "browser.jpg"},
+        {":8090/info", "rbinfo.json"},
         {".mjpeg", "video.mjpeg"},
         {"thumb", "thumb.jpg"},
         {".jpg", "image.jpg"},
@@ -154,6 +156,8 @@ int httpGetBuffer(const std::string& url, uint8_t** out, size_t* len, size_t max
     });
     return code;
 }
+
+std::string findService(const char*) { return ""; }
 
 void runInBackground(std::function<void()> job) { job(); }
 bool backgroundBusy() { return false; }

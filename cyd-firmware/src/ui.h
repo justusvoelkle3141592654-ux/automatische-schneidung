@@ -98,7 +98,7 @@ std::string clockStr();  // "14:05" oder "--:--"
 enum IconId {
     IC_NEWS, IC_WEATHER, IC_FUEL, IC_WAR, IC_NOTES, IC_CLOCK, IC_CALC, IC_PHOTO,
     IC_VIDEO, IC_SNAKE, IC_MAZE, IC_BLOCKS, IC_FLY, IC_TTT, IC_QUIZ, IC_SETTINGS,
-    IC_2048, IC_SUDOKU, IC_DICE, IC_TRAIN, IC_BALL, IC_ALERT, IC_CAL,
+    IC_2048, IC_SUDOKU, IC_DICE, IC_TRAIN, IC_BALL, IC_ALERT, IC_CAL, IC_WEB,
     IC_BACK, IC_PLAY, IC_PAUSE, IC_REFRESH, IC_PLUS, IC_TRASH, IC_CHECK, IC_BELL, IC_KEYBOARD,
 };
 void icon(Gfx& g, IconId id, float cx, float cy, float s, uint16_t c);

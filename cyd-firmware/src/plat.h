@@ -60,6 +60,8 @@ void wifiStartPortal();  // eigener Hotspot "CYD-Setup" + Webseite
 void wifiStopPortal();
 bool wifiPortalActive();
 void serviceNetwork();  // im Hauptloop aufrufen (Webserver)
+// mDNS-Dienst im Heimnetz suchen (z.B. "cydbrowser") -> "ip:port" oder "" (Hintergrund!)
+std::string findService(const char* service);
 
 // ── HTTP (nur aus dem Hintergrund-Task aufrufen!)
 // Leser fuer ArduinoJson & Co. (blockierend mit Timeout)

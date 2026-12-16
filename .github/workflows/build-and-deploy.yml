@@ -82,6 +82,11 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk ../web/cyd-begleiter.apk
           ls -lh ../web/cyd-begleiter.apk
 
+      - name: Browser-Server packen
+        run: |
+          cd browser-server && zip -r ../web/cyd-browser-server.zip . -x 'profil/*' '__pycache__/*' '.gitignore'
+          ls -lh ../web/cyd-browser-server.zip
+
       - name: Auf GitHub Pages deployen
         uses: peaceiris/actions-gh-pages@v4
         with:

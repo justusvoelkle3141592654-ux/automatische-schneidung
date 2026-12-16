@@ -1,0 +1,27 @@
+wifi 1
+go browser
+frames 10
+shot br_setup
+pref rbhost 192.168.178.20:8090
+go home
+go browser
+frames 12
+shot br_page
+tap 140 15
+frames 4
+shot br_url
+tap 20 200
+frames 2
+tap 290 15
+frames 4
+shot br_text
+tap 20 10
+frames 4
+drag 160 180 160 80
+frames 4
+tap 160 120
+frames 6
+shot br_after
+go home
+frames 4
+shot br_home

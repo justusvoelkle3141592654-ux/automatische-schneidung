@@ -31,6 +31,7 @@ App* bahn();
 App* sport();
 App* warn();
 App* calendar();
+App* browser();
 void calendarTick();         // Termin-Erinnerungen
 std::string calendarExport();
 void calendarReload();

@@ -353,6 +353,15 @@ int httpGet(const std::string& url, const std::function<void(Reader&, int)>& cb)
     return code;
 }
 
+std::string findService(const char* service) {
+    if (WiFi.status() != WL_CONNECTED) return "";
+    int n = MDNS.queryService(service, "tcp");
+    if (n <= 0) return "";
+    char b[40];
+    snprintf(b, sizeof b, "%s:%u", MDNS.IP(0).toString().c_str(), (unsigned)MDNS.port(0));
+    return b;
+}
+
 int httpGetBuffer(const std::string& url, uint8_t** out, size_t* len, size_t maxLen) {
     *out = nullptr;
     *len = 0;
@@ -453,6 +462,7 @@ static void apiState() {
     doc["bstn"] = plat::getStr("bstn", "Jülich;Düren;Jülich Nord");
     doc["bcon"] = plat::getStr("bcon", "Jülich Nord>Düren;Düren>Jülich Nord");
     doc["bapi"] = plat::getStr("bapi", "https://v6.db.transport.rest");
+    doc["rbhost"] = plat::getStr("rbhost", "");
     doc["blteam"] = plat::getInt("blteam", 0);
     doc["pollreg"] = plat::getInt("pollreg", 41);
     doc["cal"] = cal;
@@ -473,7 +483,7 @@ static void apiSet() {
     if (server.hasArg("sound")) plat::putInt("sound", server.arg("sound").toInt() ? 1 : 0);
     if (server.hasArg("wall")) { ui::wallOn = server.arg("wall").toInt() != 0; plat::putInt("wall", ui::wallOn ? 1 : 0); }
     if (server.hasArg("saver")) core::setSaverMinutes(constrain(server.arg("saver").toInt(), 0, 120));
-    const char* strs[3] = {"bstn", "bcon", "bapi"};
+    const char* strs[4] = {"bstn", "bcon", "bapi", "rbhost"};
     for (auto k : strs) if (server.hasArg(k)) plat::putStr(k, server.arg(k).c_str());
     if (server.hasArg("blteam")) plat::putInt("blteam", server.arg("blteam").toInt());
     if (server.hasArg("pollreg")) plat::putInt("pollreg", server.arg("pollreg").toInt());
