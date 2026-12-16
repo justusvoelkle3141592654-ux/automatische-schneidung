@@ -126,7 +126,7 @@
 <body>
   <div class="card">
     <h1>&#127918;&#160; CYD Mini-Apps</h1>
-    <p class="subtitle">Version 6 für das ESP32-2432S028R (Cheap Yellow Display) &ndash; ohne API-Schlüssel für Nachrichten und Wetter</p>
+    <p class="subtitle">Version 7 für das ESP32-2432S028R (Cheap Yellow Display) &ndash; ohne API-Schlüssel für Nachrichten und Wetter</p>
 
     <ul class="features">
       <li><span class="icon">&#127968;</span><div><div class="feat-title">Startseite mit Katzen-Hintergrund</div><div class="feat-desc">23 Apps zum Durchwischen, oben Uhrzeit, Datum und Wetter. Auch im Hochformat (Knopf in den Einstellungen) und mit Nachtuhr.</div></div></li>
@@ -156,8 +156,16 @@
       <li>Warten, bis die Installation fertig ist (ca. 1 Minute) &ndash; der CYD startet neu</li>
       <li>Beim ersten Start drei Punkte antippen (Touch-Kalibrierung)</li>
       <li><strong>WLAN:</strong> Startseite 2 &rarr; <em>Einstellungen</em> &rarr; <em>WLAN</em>. Der CYD öffnet den Hotspot <strong>„CYD-Setup“</strong>. Handy damit verbinden &ndash; die Einrichtungsseite öffnet sich von selbst, sonst <strong>http://192.168.4.1</strong> aufrufen &rarr; WLAN wählen, Passwort eingeben, <em>Verbinden</em></li>
-      <li>Fertig! Im Heimnetz ist der CYD jetzt unter <strong>http://cyd.local</strong> erreichbar (Notizen, Wetter-Ort, Sprit-Schlüssel)</li>
+      <li>Fertig! Im Heimnetz ist der CYD jetzt unter <strong>http://cyd.local</strong> erreichbar &ndash; dort öffnet sich die Begleit-App</li>
     </ol>
+
+    <h2 style="font-size:1rem; margin:22px 0 10px; color:#8b949e;">Begleit-App</h2>
+    <p style="color:#c9d1d9; font-size:.92rem; line-height:1.5">Bahnverbindungen suchen (z.&nbsp;B. Jülich Nord &rarr; Düren) und aufs Display schicken, Termine und Notizen verwalten, Helligkeit, Hochformat, Ort, Pollen-Region, Lieblingsverein und Sprit-Schlüssel einstellen.</p>
+    <ul class="steps" style="list-style:none; padding-left:0">
+      <li>&#127760; <strong>Im Heimnetz:</strong> <a href="http://cyd.local" style="color:#00d4ff">http://cyd.local</a> im Browser öffnen (läuft direkt auf dem CYD)</li>
+      <li>&#128241; <strong>Android-App:</strong> <a href="cyd-begleiter.apk" style="color:#00d4ff">cyd-begleiter.apk herunterladen</a> &ndash; findet den CYD automatisch im WLAN (Installation aus „unbekannten Quellen“ erlauben)</li>
+      <li>&#128196; <strong>Als HTML-Datei:</strong> <a href="app/index.html" download="cyd-begleiter.html" style="color:#00d4ff">cyd-begleiter.html herunterladen</a> und auf dem Handy oder PC öffnen. Die Fahrplansuche geht auch direkt <a href="app/" style="color:#00d4ff">hier online</a>, die Geräte-Einstellungen nur im Heimnetz.</li>
+    </ul>
 
     <div class="note">
       &#9888; Benötigt Chrome oder Edge (Web Serial). Firefox und Safari werden nicht unterstützt.

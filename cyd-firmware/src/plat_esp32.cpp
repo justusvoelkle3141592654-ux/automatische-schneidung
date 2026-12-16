@@ -6,6 +6,8 @@
 #include "core.h"
 #include "textutil.h"
 #include "ui.h"
+#include "apps.h"
+#include "webapp.h"
 #include <Arduino.h>
 #include <DNSServer.h>
 #include <ESPmDNS.h>
@@ -413,6 +415,81 @@ static void pageWifiForm() {
     server.send(200, "text/html", h);
 }
 
+static void pageApp() {
+    if (plat::wifiPortalActive() && WiFi.status() != WL_CONNECTED) { pageWifiForm(); return; }
+    server.sendHeader("Content-Encoding", "gzip");
+    server.sendHeader("Cache-Control", "no-cache");
+    server.send_P(200, "text/html", (const char*)WEBAPP_GZ, WEBAPP_GZ_LEN);
+}
+
+// ── JSON-Schnittstelle fuer die Begleit-App (Browser, HTML-Datei, Android-App)
+static void cors() {
+    server.sendHeader("Access-Control-Allow-Origin", "*");
+    server.sendHeader("Access-Control-Allow-Private-Network", "true");
+}
+static void sendJson(const JsonDocument& doc) {
+    String out;
+    serializeJson(doc, out);
+    cors();
+    server.send(200, "application/json", out);
+}
+static void apiState() {
+    std::string cal = apps::calendarExport();
+    size_t total = cal.size() + 2048;
+    for (int i = 0; i < notes::count(); i++) total += notes::text(i).size() + 48;
+    DynamicJsonDocument doc(total + 2048);
+    doc["version"] = "7.0";
+    doc["ssid"] = WiFi.SSID().c_str();
+    doc["ip"] = WiFi.localIP().toString().c_str();
+    doc["rssi"] = WiFi.RSSI();
+    doc["heap"] = plat::freeHeap();
+    doc["city"] = plat::getStr("city", "Jülich");
+    doc["bright"] = plat::getInt("bright", 255);
+    doc["sound"] = plat::getInt("sound", 1);
+    doc["rot"] = core::rotationPref();
+    doc["wall"] = ui::wallOn ? 1 : 0;
+    doc["saver"] = core::saverMinutes();
+    doc["tkkey"] = !plat::getStr("tkkey", "").empty();
+    doc["bstn"] = plat::getStr("bstn", "Jülich;Düren;Jülich Nord");
+    doc["bcon"] = plat::getStr("bcon", "Jülich Nord>Düren;Düren>Jülich Nord");
+    doc["bapi"] = plat::getStr("bapi", "https://v6.db.transport.rest");
+    doc["blteam"] = plat::getInt("blteam", 0);
+    doc["pollreg"] = plat::getInt("pollreg", 41);
+    doc["cal"] = cal;
+    JsonArray n = doc.createNestedArray("notes");
+    for (int i = 0; i < notes::count(); i++) {
+        JsonObject o = n.createNestedObject();
+        o["t"] = notes::text(i);
+        o["c"] = notes::color(i);
+    }
+    sendJson(doc);
+}
+static void apiSet() {
+    if (server.hasArg("bright")) {
+        int b = constrain(server.arg("bright").toInt(), 10, 255);
+        plat::putInt("bright", b);
+        plat::setBacklight((uint8_t)b);
+    }
+    if (server.hasArg("sound")) plat::putInt("sound", server.arg("sound").toInt() ? 1 : 0);
+    if (server.hasArg("wall")) { ui::wallOn = server.arg("wall").toInt() != 0; plat::putInt("wall", ui::wallOn ? 1 : 0); }
+    if (server.hasArg("saver")) core::setSaverMinutes(constrain(server.arg("saver").toInt(), 0, 120));
+    const char* strs[3] = {"bstn", "bcon", "bapi"};
+    for (auto k : strs) if (server.hasArg(k)) plat::putStr(k, server.arg(k).c_str());
+    if (server.hasArg("blteam")) plat::putInt("blteam", server.arg("blteam").toInt());
+    if (server.hasArg("pollreg")) plat::putInt("pollreg", server.arg("pollreg").toInt());
+    if (server.hasArg("key")) {
+        String k = server.arg("key");
+        k.trim();
+        if (k.length() > 20) plat::putStr("tkkey", k.c_str());
+    }
+    if (server.hasArg("cal")) { plat::putStr("cal", server.arg("cal").c_str()); apps::calendarReload(); }
+    if (server.hasArg("rot")) core::setRotationPref(constrain(server.arg("rot").toInt(), 0, 2));
+    core::invalidate();
+    StaticJsonDocument<32> d;
+    d["ok"] = true;
+    sendJson(d);
+}
+
 static void pageHome() {
     if (plat::wifiPortalActive() && WiFi.status() != WL_CONNECTED) { pageWifiForm(); return; }
     String h = String("<!doctype html><html><head>") + CSS + "<title>CYD</title></head><body><h1>CYD Mini-Apps</h1>";
@@ -439,15 +516,58 @@ static void pageHome() {
 }
 
 static void redirectHome(const char* msg) {
-    String h = String("<!doctype html><html><head>") + CSS + "<meta http-equiv='refresh' content='2;url=/'></head><body><h1>" +
+    String h = String("<!doctype html><html><head>") + CSS + "<meta http-equiv='refresh' content='2;url=/einfach'></head><body><h1>" +
                msg + "</h1></body></html>";
     server.send(200, "text/html", h);
+}
+
+static bool geocode(const std::string& city, std::string& name, std::string& lat, std::string& lon) {
+    bool ok = false;
+    plat::httpGet("https://geocoding-api.open-meteo.com/v1/search?count=1&language=de&name=" + urlEncode(city),
+                  [&](plat::Reader& r, int) {
+                      DynamicJsonDocument doc(4096);
+                      if (deserializeJson(doc, r)) return;
+                      JsonObject o = doc["results"][0];
+                      if (o.isNull()) return;
+                      name = o["name"] | "";
+                      char b[16];
+                      snprintf(b, sizeof b, "%.4f", (double)(o["latitude"] | 0.0));
+                      lat = b;
+                      snprintf(b, sizeof b, "%.4f", (double)(o["longitude"] | 0.0));
+                      lon = b;
+                      ok = !name.empty();
+                  });
+    return ok;
 }
 
 static void setupWeb() {
     if (serverStarted) return;
     serverStarted = true;
-    server.on("/", HTTP_GET, pageHome);
+    server.on("/", HTTP_GET, pageApp);
+    server.on("/app", HTTP_GET, pageApp);
+    server.on("/einfach", HTTP_GET, pageHome);
+    server.on("/api/state", HTTP_GET, apiState);
+    server.on("/api/set", HTTP_POST, apiSet);
+    server.on("/api/note", HTTP_POST, []() {
+        int i = server.arg("i").toInt();
+        std::string t = server.arg("t").c_str();
+        if (server.hasArg("del") && i >= 0) notes::remove(i);
+        else if (i < 0) { if (!t.empty()) notes::add(t); }
+        else notes::set(i, t);
+        core::invalidate();
+        StaticJsonDocument<32> d;
+        d["ok"] = true;
+        sendJson(d);
+    });
+    server.on("/api/city", HTTP_POST, []() {
+        std::string name, lat, lon;
+        bool ok = geocode(server.arg("city").c_str(), name, lat, lon);
+        if (ok) { plat::putStr("city", name); plat::putStr("lat", lat); plat::putStr("lon", lon); }
+        StaticJsonDocument<192> d;
+        d["ok"] = ok;
+        d["name"] = name;
+        sendJson(d);
+    });
     server.on("/wifiform", HTTP_GET, pageWifiForm);
     server.on("/wifi", HTTP_POST, []() {
         String s = server.arg("ssid2").length() ? server.arg("ssid2") : server.arg("ssid");
@@ -474,24 +594,8 @@ static void setupWeb() {
         redirectHome("Schlüssel gespeichert");
     });
     server.on("/city", HTTP_POST, []() {
-        std::string city = server.arg("city").c_str();
-        bool ok = false;
         std::string name, lat, lon;
-        plat::httpGet("https://geocoding-api.open-meteo.com/v1/search?count=1&language=de&name=" + urlEncode(city),
-                      [&](plat::Reader& r, int) {
-                          DynamicJsonDocument doc(4096);
-                          if (deserializeJson(doc, r)) return;
-                          JsonObject o = doc["results"][0];
-                          if (o.isNull()) return;
-                          name = o["name"] | "";
-                          char b[16];
-                          snprintf(b, sizeof b, "%.4f", (double)(o["latitude"] | 0.0));
-                          lat = b;
-                          snprintf(b, sizeof b, "%.4f", (double)(o["longitude"] | 0.0));
-                          lon = b;
-                          ok = !name.empty();
-                      });
-        if (ok) {
+        if (geocode(server.arg("city").c_str(), name, lat, lon)) {
             plat::putStr("city", name);
             plat::putStr("lat", lat);
             plat::putStr("lon", lon);
@@ -501,6 +605,13 @@ static void setupWeb() {
         }
     });
     server.onNotFound([]() {  // Captive Portal: alles auf die Startseite
+        if (server.method() == HTTP_OPTIONS) {  // CORS-Vorabanfrage der Begleit-App
+            cors();
+            server.sendHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+            server.sendHeader("Access-Control-Allow-Headers", "Content-Type");
+            server.send(204);
+            return;
+        }
         server.sendHeader("Location", String("http://") + (plat::wifiPortalActive() ? "192.168.4.1" : WiFi.localIP().toString()) + "/");
         server.send(302, "text/plain", "");
     });

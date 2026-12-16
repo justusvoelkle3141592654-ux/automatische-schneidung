@@ -29,6 +29,9 @@ jobs:
           python -m pip install --upgrade pip
           pip install platformio
 
+      - name: Begleit-App in die Firmware packen
+        run: python3 cyd-firmware/tools/embed_webapp.py
+
       - name: Firmware kompilieren
         run: cd cyd-firmware && pio run -e cyd
 
@@ -57,6 +60,27 @@ jobs:
           else
             echo "Keine eigenen Videos im Ordner videos/"
           fi
+
+      - name: Java für die Android-App
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Gradle einrichten
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Android-App (APK) bauen
+        id: apk
+        continue-on-error: true
+        run: |
+          mkdir -p android/app/src/main/assets
+          cp web/app/index.html android/app/src/main/assets/index.html
+          cd android && gradle --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk ../web/cyd-begleiter.apk
+          ls -lh ../web/cyd-begleiter.apk
 
       - name: Auf GitHub Pages deployen
         uses: peaceiris/actions-gh-pages@v4

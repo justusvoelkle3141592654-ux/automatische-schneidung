@@ -1,0 +1,541 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1020">
+<title>CYD Begleiter</title>
+<style>
+:root{
+  --bg:#0b1020;--bg2:#121a33;--card:rgba(255,255,255,.055);--card2:rgba(255,255,255,.09);
+  --line:rgba(255,255,255,.1);--text:#eef2fb;--mute:#97a2c0;--dim:#5f6a88;
+  --acc:#5b93ff;--acc2:#8c6bff;--good:#38d47d;--warn:#ffb13a;--bad:#ff5a67;
+  --r:18px;--shadow:0 10px 30px rgba(0,0,0,.35);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--text);
+  background:radial-gradient(1200px 600px at 10% -10%,#25336a 0%,transparent 60%),
+             radial-gradient(900px 500px at 110% 10%,#3b2366 0%,transparent 55%),var(--bg);
+  background-attachment:fixed;font-size:15px;line-height:1.4}
+.wrap{max-width:720px;margin:0 auto;padding:16px 16px calc(96px + env(safe-area-inset-bottom))}
+header.top{display:flex;align-items:center;gap:12px;padding:6px 2px 14px}
+.logo{width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,var(--acc),var(--acc2));
+  display:grid;place-items:center;box-shadow:var(--shadow)}
+.logo svg{width:22px;height:22px}
+header h1{font-size:1.15rem;margin:0;font-weight:700;letter-spacing:.2px}
+header .sub{color:var(--mute);font-size:.82rem}
+.status{margin-left:auto;display:flex;align-items:center;gap:7px;padding:7px 12px;border-radius:99px;
+  background:var(--card);border:1px solid var(--line);font-size:.8rem;color:var(--mute);cursor:pointer}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--dim)}
+.dot.on{background:var(--good);box-shadow:0 0 0 4px rgba(56,212,125,.18)}
+.dot.off{background:var(--bad)}
+h2{font-size:1.25rem;margin:8px 2px 12px}
+h3{font-size:.8rem;margin:20px 4px 8px;color:var(--mute);text-transform:uppercase;letter-spacing:.08em;font-weight:600}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin:10px 0;
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.row{display:flex;align-items:center;gap:10px}
+.grow{flex:1;min-width:0}
+input,select,textarea{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);
+  background:rgba(0,0,0,.25);color:var(--text);font:inherit;outline:none;transition:border .15s}
+input:focus,select:focus,textarea:focus{border-color:var(--acc)}
+textarea{min-height:96px;resize:vertical}
+label{display:block;font-size:.8rem;color:var(--mute);margin:10px 2px 6px}
+button{font:inherit;border:0;border-radius:12px;padding:11px 16px;cursor:pointer;color:#fff;
+  background:linear-gradient(135deg,var(--acc),#4677f0);font-weight:600;transition:transform .08s,opacity .2s}
+button:active{transform:scale(.97)}
+button.ghost{background:var(--card2);color:var(--text)}
+button.danger{background:rgba(255,90,103,.15);color:var(--bad)}
+button.small{padding:7px 11px;font-size:.85rem;border-radius:10px}
+button:disabled{opacity:.45}
+.seg{display:flex;background:rgba(0,0,0,.25);border:1px solid var(--line);border-radius:14px;padding:4px;gap:4px}
+.seg button{flex:1;background:transparent;color:var(--mute);padding:9px 6px;font-size:.9rem}
+.seg button.on{background:linear-gradient(135deg,var(--acc),#4677f0);color:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:8px;padding:7px 8px 7px 13px;border-radius:99px;background:var(--card2);
+  border:1px solid var(--line);font-size:.88rem}
+.chip b{font-weight:600}
+.chip .x{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.08);
+  cursor:pointer;color:var(--mute);font-size:.85rem}
+.ac{position:relative}
+.ac-list{position:absolute;left:0;right:0;top:calc(100% + 4px);background:#18213f;border:1px solid var(--line);
+  border-radius:12px;overflow:hidden;z-index:20;box-shadow:var(--shadow)}
+.ac-list div{padding:11px 14px;cursor:pointer;border-bottom:1px solid var(--line)}
+.ac-list div:last-child{border:0}
+.ac-list div:hover{background:var(--card2)}
+.list .item{display:flex;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px solid var(--line)}
+.list .item:last-child{border:0}
+.time{font-variant-numeric:tabular-nums;font-weight:700;min-width:46px}
+.delay{font-size:.78rem;font-weight:700}
+.delay.ok{color:var(--good)}.delay.late{color:var(--warn)}.delay.bad{color:var(--bad)}
+.badge{display:inline-block;padding:2px 8px;border-radius:7px;font-size:.78rem;font-weight:700;color:#fff;white-space:nowrap}
+.p-regional{background:#3c6edc}.p-bus{background:#a03ca0}.p-suburban{background:#28aa5a}.p-national,.p-nationalExpress{background:#e63c3c}
+.p-tram{background:#d9822b}.p-subway{background:#2b7fd9}.p-walk{background:#555f7a}
+.muted{color:var(--mute)}.dim{color:var(--dim)}.small{font-size:.82rem}
+.cancel{text-decoration:line-through;color:var(--dim)}
+.journey{cursor:pointer}
+.journey .legs{display:none;margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+.journey.open .legs{display:block}
+.leg{display:grid;grid-template-columns:52px 1fr;gap:2px 10px;padding:6px 0}
+.big{font-size:1.15rem;font-weight:700}
+.empty{text-align:center;color:var(--mute);padding:26px 10px}
+.spin{width:22px;height:22px;border-radius:50%;border:3px solid var(--card2);border-top-color:var(--acc);
+  animation:sp 0.8s linear infinite;margin:20px auto}
+@keyframes sp{to{transform:rotate(360deg)}}
+.switch{position:relative;width:50px;height:30px;flex:none}
+.switch input{opacity:0;width:0;height:0}
+.switch span{position:absolute;inset:0;border-radius:99px;background:var(--card2);transition:.2s;cursor:pointer}
+.switch span:before{content:"";position:absolute;width:24px;height:24px;left:3px;top:3px;border-radius:50%;background:#fff;transition:.2s}
+.switch input:checked+span{background:var(--good)}
+.switch input:checked+span:before{transform:translateX(20px)}
+input[type=range]{padding:0;height:30px;background:transparent;border:0;accent-color:var(--acc)}
+.set{display:flex;align-items:center;gap:12px;padding:12px 2px;border-bottom:1px solid var(--line)}
+.set:last-child{border:0}
+.set .t{flex:1}.set .t div:first-child{font-weight:600}.set .t div:last-child{color:var(--mute);font-size:.82rem}
+.set select{width:auto;min-width:130px;padding:9px 12px}
+.note{white-space:pre-wrap;word-break:break-word}
+.cal-day{font-weight:700;margin:14px 4px 4px;color:var(--mute);font-size:.85rem}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;padding:8px 10px calc(8px + env(safe-area-inset-bottom));
+  background:rgba(11,16,32,.82);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-top:1px solid var(--line);z-index:30}
+nav.tabs .in{max-width:720px;margin:0 auto;display:flex;justify-content:space-around}
+nav.tabs button{background:none;color:var(--dim);display:flex;flex-direction:column;align-items:center;gap:3px;
+  padding:6px 10px;font-size:.72rem;font-weight:600}
+nav.tabs button svg{width:24px;height:24px}
+nav.tabs button.on{color:var(--acc)}
+.toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%) translateY(20px);opacity:0;background:#1d2747;
+  border:1px solid var(--line);padding:11px 18px;border-radius:99px;box-shadow:var(--shadow);transition:.25s;z-index:50;font-weight:600}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.hidden{display:none!important}
+.swap{width:42px;height:42px;padding:0;border-radius:50%;display:grid;place-items:center;flex:none}
+.hint{background:rgba(91,147,255,.1);border:1px solid rgba(91,147,255,.3);border-radius:14px;padding:12px 14px;color:#c7d6ff;font-size:.88rem}
+a{color:var(--acc)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div>
+    <div><h1>CYD Begleiter</h1><div class="sub" id="devname">Mini-Apps fürs Display</div></div>
+    <div class="status" id="status" onclick="go('dev')"><span class="dot" id="dot"></span><span id="stxt">Suche …</span></div>
+  </header>
+
+  <!-- ───── Bahn -->
+  <section id="v-bahn">
+    <div class="seg" id="bahnseg">
+      <button class="on" data-m="dep">Abfahrten</button>
+      <button data-m="con">Verbindung</button>
+    </div>
+
+    <div id="bahn-dep">
+      <div class="card">
+        <div class="ac"><input id="depStop" placeholder="Haltestelle, z. B. Jülich" autocomplete="off"><div class="ac-list hidden"></div></div>
+        <div class="row" style="margin-top:10px">
+          <button class="ghost small" onclick="loadDeps()">Aktualisieren</button>
+          <button class="small" onclick="addFavStop()">Auf dem CYD anzeigen</button>
+        </div>
+      </div>
+      <div class="card list" id="depList"><div class="empty">Haltestelle eingeben, um die nächsten Abfahrten zu sehen.</div></div>
+    </div>
+
+    <div id="bahn-con" class="hidden">
+      <div class="card">
+        <div class="row">
+          <div class="grow">
+            <div class="ac"><input id="conFrom" placeholder="Von, z. B. Jülich Nord" autocomplete="off"><div class="ac-list hidden"></div></div>
+            <div class="ac" style="margin-top:8px"><input id="conTo" placeholder="Nach, z. B. Düren" autocomplete="off"><div class="ac-list hidden"></div></div>
+          </div>
+          <button class="ghost swap" onclick="swapCon()" title="Tauschen"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 4v16M7 4 3 8M7 4l4 4M17 20V4m0 16-4-4m4 4 4-4"/></svg></button>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <input id="conWhen" type="datetime-local" class="grow">
+          <button onclick="loadCons()">Suchen</button>
+        </div>
+        <div class="row" style="margin-top:8px"><button class="ghost small" onclick="addFavCon()">Diese Verbindung auf dem CYD anzeigen</button></div>
+      </div>
+      <div id="conList"></div>
+    </div>
+
+    <h3>Auf dem CYD</h3>
+    <div class="card">
+      <div class="small muted" style="margin-bottom:8px">Haltestellen (Abfahrten)</div>
+      <div class="chips" id="favStops"></div>
+      <div class="small muted" style="margin:14px 0 8px">Verbindungen</div>
+      <div class="chips" id="favCons"></div>
+    </div>
+  </section>
+
+  <!-- ───── Termine -->
+  <section id="v-cal" class="hidden">
+    <h2>Termine</h2>
+    <div class="card">
+      <input id="calText" placeholder="Was steht an?">
+      <div class="row" style="margin-top:8px">
+        <input id="calDate" type="date" class="grow">
+        <input id="calTime" type="time" class="grow" placeholder="Uhrzeit">
+      </div>
+      <div class="row" style="margin-top:10px"><button onclick="addCal()">Termin hinzufügen</button>
+        <span class="small muted">Ohne Uhrzeit = ganztags (Erinnerung um 8 Uhr)</span></div>
+    </div>
+    <div id="calList"></div>
+  </section>
+
+  <!-- ───── Notizen -->
+  <section id="v-notes" class="hidden">
+    <h2>Notizen</h2>
+    <div class="card">
+      <textarea id="newNote" placeholder="Neue Notiz …"></textarea>
+      <div class="row" style="margin-top:8px"><button onclick="addNote()">Hinzufügen</button></div>
+    </div>
+    <div id="noteList"></div>
+  </section>
+
+  <!-- ───── Geraet -->
+  <section id="v-dev" class="hidden">
+    <h2>Gerät</h2>
+    <div class="card" id="connCard">
+      <label>Adresse des CYD</label>
+      <div class="row"><input id="host" placeholder="cyd.local oder 192.168.x.x" class="grow"><button onclick="setHost()">Verbinden</button></div>
+      <div class="small muted" style="margin-top:8px" id="connInfo"></div>
+    </div>
+
+    <h3>Anzeige</h3>
+    <div class="card">
+      <div class="set"><div class="t"><div>Helligkeit</div><div>Display-Beleuchtung</div></div>
+        <input type="range" id="sBright" min="20" max="255" style="max-width:180px"></div>
+      <div class="set"><div class="t"><div>Ausrichtung</div><div>Hochformat für die wichtigsten Apps</div></div>
+        <select id="sRot"><option value="0">Quer</option><option value="1">Hoch</option><option value="2">Hoch (gedreht)</option></select></div>
+      <div class="set"><div class="t"><div>Katzen-Hintergrund</div><div>Foto als Hintergrundbild</div></div>
+        <label class="switch"><input type="checkbox" id="sWall"><span></span></label></div>
+      <div class="set"><div class="t"><div>Nachtuhr</div><div>Große Uhr, wenn nichts berührt wird</div></div>
+        <select id="sSaver"><option value="0">Aus</option><option value="1">nach 1 Min</option><option value="5">nach 5 Min</option><option value="10">nach 10 Min</option><option value="30">nach 30 Min</option></select></div>
+      <div class="set"><div class="t"><div>Töne</div><div>Tastentöne und Spielgeräusche</div></div>
+        <label class="switch"><input type="checkbox" id="sSound"><span></span></label></div>
+    </div>
+
+    <h3>Ort &amp; Daten</h3>
+    <div class="card">
+      <label>Ort (Wetter, Unwetter, Sprit)</label>
+      <div class="row"><input id="sCity" class="grow"><button onclick="saveCity()">Speichern</button></div>
+      <label>Pollen-Region</label>
+      <select id="sPoll"></select>
+      <label>Lieblingsverein (Bundesliga)</label>
+      <select id="sTeam"><option value="0">– keiner –</option></select>
+      <label>Tankerkönig-Schlüssel (Spritpreise)</label>
+      <div class="row"><input id="sKey" class="grow" placeholder="kostenlos auf creativecommons.tankerkoenig.de"><button onclick="saveKey()">Speichern</button></div>
+      <div class="small muted" style="margin-top:6px">Der Schlüssel wird nur auf dem CYD gespeichert.</div>
+      <label>Fahrplan-Dienst</label>
+      <div class="row"><input id="sApi" class="grow" placeholder="https://v6.db.transport.rest"><button class="ghost" onclick="saveApi()">Speichern</button></div>
+    </div>
+
+    <h3>Info</h3>
+    <div class="card small" id="devInfo"><span class="muted">Nicht verbunden.</span></div>
+    <div class="small dim" style="text-align:center;margin-top:18px">Daten: transport.rest (DB-Fahrplan), OpenLigaDB, DWD über Bright Sky, Open-Meteo, tagesschau.de</div>
+  </section>
+</div>
+
+<nav class="tabs"><div class="in">
+  <button data-v="bahn" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 10h14M9 21l-2-4M15 21l2-4"/><circle cx="9" cy="13.5" r=".6"/><circle cx="15" cy="13.5" r=".6"/></svg>Bahn</button>
+  <button data-v="cal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Termine</button>
+  <button data-v="notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7M9 7h4"/></svg>Notizen</button>
+  <button data-v="dev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Gerät</button>
+</div></nav>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const store = {get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
+               set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }};
+function toast(t) { const el = $("#toast"); el.textContent = t; el.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("show"), 2200); }
+
+// ───── Verbindung zum CYD
+// Wird die Seite vom CYD selbst geladen, ist das Geraet der Ursprung. Die
+// Android-App setzt window.CYD_HOST (per Netzwerksuche gefunden).
+const servedByDevice = location.protocol.startsWith("http") && !/github\.io$/.test(location.hostname) && location.hostname !== "";
+let host = servedByDevice ? location.host : (window.CYD_HOST || new URLSearchParams(location.search).get("host") || store.get("cydhost", "cyd.local"));
+let dev = null;  // letzter Zustand vom Geraet
+const base = () => servedByDevice ? "" : "http://" + host;
+
+async function api(path, data) {
+  const opt = data ? {method: "POST", headers: {"Content-Type": "application/x-www-form-urlencoded"}, body: new URLSearchParams(data)} : {};
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 7000);
+  try { const r = await fetch(base() + path, {...opt, signal: ctl.signal}); if (!r.ok) throw new Error(r.status); return await r.json(); }
+  finally { clearTimeout(t); }
+}
+async function refresh() {
+  try {
+    dev = await api("/api/state");
+    $("#dot").className = "dot on"; $("#stxt").textContent = "Verbunden";
+    $("#devname").textContent = (dev.ssid ? "im WLAN " + dev.ssid : "CYD") + " · " + dev.ip;
+    fillDevice(); renderFavs(); renderNotes(); renderCal();
+  } catch (e) {
+    $("#dot").className = "dot off"; $("#stxt").textContent = "Offline";
+    $("#connInfo").innerHTML = "Der CYD ist unter <b>" + esc(host) + "</b> nicht erreichbar. Gleiches WLAN? Sonst die IP-Adresse eintragen (steht in den Einstellungen des CYD).";
+    if (!dev) { renderFavs(); renderNotes(); renderCal(); }
+  }
+}
+window.setCydHost = h => { if (!servedByDevice && h) { host = h; store.set("cydhost", h); $("#host").value = h; refresh(); } };
+function setHost() { host = $("#host").value.trim().replace(/^https?:\/\//, "").replace(/\/.*$/, "") || "cyd.local"; store.set("cydhost", host); refresh(); }
+async function setDev(data, msg) {
+  try { await api("/api/set", data); if (msg) toast(msg); await refresh(); } catch (e) { toast("CYD nicht erreichbar"); }
+}
+
+// ───── Navigation
+function go(v) {
+  for (const s of ["bahn", "cal", "notes", "dev"]) $("#v-" + s).classList.toggle("hidden", s !== v);
+  document.querySelectorAll("nav.tabs button").forEach(b => b.classList.toggle("on", b.dataset.v === v));
+  store.set("tab", v); window.scrollTo(0, 0);
+}
+document.querySelectorAll("nav.tabs button").forEach(b => b.onclick = () => go(b.dataset.v));
+document.querySelectorAll("#bahnseg button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("#bahnseg button").forEach(x => x.classList.toggle("on", x === b));
+  $("#bahn-dep").classList.toggle("hidden", b.dataset.m !== "dep");
+  $("#bahn-con").classList.toggle("hidden", b.dataset.m !== "con");
+});
+
+// ───── Fahrplan (direkt aus dem Browser)
+const bahnApi = () => ((dev && dev.bapi) || store.get("bapi", "https://v6.db.transport.rest")).replace(/\/+$/, "");
+const hhmm = iso => iso ? new Date(iso).toLocaleTimeString("de-DE", {hour: "2-digit", minute: "2-digit"}) : "–";
+function delayHtml(sec) {
+  if (sec === null || sec === undefined) return "";
+  const m = Math.round(sec / 60);
+  return `<span class="delay ${m >= 5 ? "bad" : m > 0 ? "late" : "ok"}">+${m}</span>`;
+}
+const badge = (line, prod) => `<span class="badge p-${esc(prod || "regional")}">${esc(line || "")}</span>`;
+const picked = {};  // input-id -> {id,name}
+
+function autocomplete(inputId, onPick) {
+  const inp = document.getElementById(inputId), list = inp.nextElementSibling;
+  let timer = 0, seq = 0;
+  inp.addEventListener("input", () => {
+    delete picked[inputId];
+    clearTimeout(timer);
+    const q = inp.value.trim();
+    if (q.length < 2) { list.classList.add("hidden"); return; }
+    timer = setTimeout(async () => {
+      const my = ++seq;
+      try {
+        const r = await fetch(`${bahnApi()}/locations?query=${encodeURIComponent(q)}&results=6&addresses=false&poi=false`);
+        const arr = await r.json();
+        if (my !== seq) return;
+        list.innerHTML = arr.filter(x => x.id).map(x => `<div data-id="${esc(x.id)}">${esc(x.name)}</div>`).join("") || "<div class='muted'>Nichts gefunden</div>";
+        list.classList.remove("hidden");
+        list.querySelectorAll("div[data-id]").forEach(d => d.onclick = () => {
+          inp.value = d.textContent; picked[inputId] = {id: d.dataset.id, name: d.textContent};
+          list.classList.add("hidden"); onPick && onPick();
+        });
+      } catch (e) { list.innerHTML = "<div class='muted'>Fahrplandienst nicht erreichbar</div>"; list.classList.remove("hidden"); }
+    }, 250);
+  });
+  inp.addEventListener("blur", () => setTimeout(() => list.classList.add("hidden"), 200));
+}
+async function resolveStop(inputId) {
+  if (picked[inputId]) return picked[inputId];
+  const q = document.getElementById(inputId).value.trim();
+  if (!q) return null;
+  const r = await fetch(`${bahnApi()}/locations?query=${encodeURIComponent(q)}&results=1&addresses=false&poi=false`);
+  const a = await r.json();
+  return a[0] && a[0].id ? (picked[inputId] = {id: a[0].id, name: a[0].name}) : null;
+}
+
+async function loadDeps() {
+  const box = $("#depList");
+  box.innerHTML = "<div class='spin'></div>";
+  try {
+    const st = await resolveStop("depStop");
+    if (!st) { box.innerHTML = "<div class='empty'>Haltestelle nicht gefunden.</div>"; return; }
+    store.set("depStop", st.name);
+    const r = await fetch(`${bahnApi()}/stops/${st.id}/departures?duration=90&results=20&remarks=false`);
+    const j = await r.json();
+    const deps = j.departures || j;
+    if (!deps.length) { box.innerHTML = "<div class='empty'>Keine Abfahrten in den nächsten 90 Minuten.</div>"; return; }
+    box.innerHTML = deps.map(d => `<div class="item">
+        <div class="time ${d.cancelled ? "cancel" : ""}">${hhmm(d.plannedWhen)}<br>${d.cancelled ? "" : delayHtml(d.delay)}</div>
+        <div>${badge(d.line && d.line.name, d.line && d.line.product)}</div>
+        <div class="grow"><div class="${d.cancelled ? "cancel" : ""}">${esc(d.direction)}</div>
+          ${d.cancelled ? "<div class='small' style='color:var(--bad)'>fällt aus</div>" : ""}</div>
+        <div class="small muted">${d.platform ? "Gl. " + esc(d.platform) : ""}</div></div>`).join("");
+  } catch (e) { box.innerHTML = "<div class='empty'>Der Fahrplandienst antwortet gerade nicht.<br><span class='small'>Später erneut versuchen oder unter „Gerät“ einen anderen Dienst eintragen.</span></div>"; }
+}
+async function loadCons() {
+  const box = $("#conList");
+  box.innerHTML = "<div class='spin'></div>";
+  try {
+    const a = await resolveStop("conFrom"), b = await resolveStop("conTo");
+    if (!a || !b) { box.innerHTML = "<div class='empty'>Start oder Ziel nicht gefunden.</div>"; return; }
+    store.set("conFrom", a.name); store.set("conTo", b.name);
+    let url = `${bahnApi()}/journeys?from=${a.id}&to=${b.id}&results=6&stopovers=false&remarks=false&polylines=false&tickets=false`;
+    const w = $("#conWhen").value; if (w) url += "&departure=" + encodeURIComponent(new Date(w).toISOString());
+    const j = await (await fetch(url)).json();
+    const js = j.journeys || [];
+    if (!js.length) { box.innerHTML = "<div class='empty'>Keine Verbindungen gefunden.</div>"; return; }
+    box.innerHTML = js.map(jr => {
+      const L = jr.legs, f = L[0], z = L[L.length - 1];
+      const dur = Math.round((new Date(z.plannedArrival) - new Date(f.plannedDeparture)) / 60000);
+      const rides = L.filter(l => !l.walking), ch = Math.max(0, rides.length - 1);
+      const canc = L.some(l => l.cancelled);
+      return `<div class="card journey" onclick="this.classList.toggle('open')">
+        <div class="row"><div class="big ${canc ? "cancel" : ""}">${hhmm(f.plannedDeparture)} → ${hhmm(z.plannedArrival)}</div>
+          ${delayHtml(f.departureDelay)}<div class="grow"></div>
+          <div class="small muted">${dur} Min · ${ch ? ch + "× umsteigen" : "direkt"}</div></div>
+        <div class="chips" style="margin-top:8px">${rides.map(l => badge(l.line && l.line.name, l.line && l.line.product)).join("")}
+          ${canc ? "<span class='badge' style='background:var(--bad)'>fällt aus</span>" : ""}</div>
+        <div class="legs">${L.map(l => l.walking ? `<div class="leg"><div></div><div class="small muted">zu Fuß nach ${esc(l.destination.name)}</div></div>` :
+          `<div class="leg"><div class="time">${hhmm(l.plannedDeparture)}</div><div>${esc(l.origin.name)} ${l.departurePlatform ? "<span class='small muted'>· Gl. " + esc(l.departurePlatform) + "</span>" : ""} ${delayHtml(l.departureDelay)}</div>
+           <div></div><div>${badge(l.line && l.line.name, l.line && l.line.product)} <span class="small muted">${esc(l.direction || "")}</span></div>
+           <div class="time">${hhmm(l.plannedArrival)}</div><div>${esc(l.destination.name)} ${delayHtml(l.arrivalDelay)}</div></div>`).join("")}</div>
+      </div>`;
+    }).join("");
+  } catch (e) { box.innerHTML = "<div class='card empty'>Der Fahrplandienst antwortet gerade nicht.</div>"; }
+}
+function swapCon() {
+  const a = $("#conFrom").value; $("#conFrom").value = $("#conTo").value; $("#conTo").value = a;
+  const p = picked.conFrom; picked.conFrom = picked.conTo; picked.conTo = p;
+}
+
+// Favoriten auf dem Geraet: bstn = "A;B", bcon = "A>B;C>D"
+const splitList = s => (s || "").split(";").map(x => x.trim()).filter(Boolean);
+function renderFavs() {
+  const st = splitList(dev && dev.bstn), cn = splitList(dev && dev.bcon);
+  $("#favStops").innerHTML = st.map((s, i) => `<span class="chip"><b>${esc(s)}</b><span class="x" onclick="delFav('bstn',${i})">✕</span></span>`).join("") || "<span class='small dim'>Noch keine</span>";
+  $("#favCons").innerHTML = cn.map((s, i) => `<span class="chip"><b>${esc(s.replace(">", " → "))}</b><span class="x" onclick="delFav('bcon',${i})">✕</span></span>`).join("") || "<span class='small dim'>Noch keine</span>";
+}
+function delFav(k, i) { const l = splitList(dev[k]); l.splice(i, 1); setDev({[k]: l.join(";")}, "Entfernt"); }
+function addFavStop() {
+  const n = (picked.depStop && picked.depStop.name) || $("#depStop").value.trim();
+  if (!n) return toast("Erst eine Haltestelle eingeben");
+  const l = splitList(dev && dev.bstn); if (l.length >= 4) return toast("Höchstens 4 Haltestellen");
+  if (!l.includes(n)) l.push(n);
+  setDev({bstn: l.join(";")}, n + " wird auf dem CYD angezeigt");
+}
+function addFavCon() {
+  const a = (picked.conFrom && picked.conFrom.name) || $("#conFrom").value.trim(), b = (picked.conTo && picked.conTo.name) || $("#conTo").value.trim();
+  if (!a || !b) return toast("Start und Ziel eingeben");
+  const l = splitList(dev && dev.bcon); if (l.length >= 4) return toast("Höchstens 4 Verbindungen");
+  const v = a.replace(/[;>]/g, " ") + ">" + b.replace(/[;>]/g, " ");
+  if (!l.includes(v)) l.push(v);
+  setDev({bcon: l.join(";")}, "Verbindung wird auf dem CYD angezeigt");
+}
+
+// ───── Termine: cal = "JJJJMMTT|HHMM|Text" je Zeile
+function calItems() {
+  return (dev && dev.cal || "").split("\n").filter(Boolean).map(l => {
+    const p = l.split("|"); return {date: p[0], time: +p[1], text: p.slice(2).join("|")};
+  });
+}
+function renderCal() {
+  const box = $("#calList");
+  if (!dev) { box.innerHTML = "<div class='card empty'>Verbinde dich mit dem CYD, um Termine zu sehen.</div>"; return; }
+  const today = new Date(); const tk = +(today.getFullYear() * 10000 + (today.getMonth() + 1) * 100 + today.getDate());
+  const items = calItems().map((x, i) => ({...x, i})).filter(x => +x.date >= tk);
+  if (!items.length) { box.innerHTML = "<div class='card empty'>Keine anstehenden Termine.</div>"; return; }
+  let html = "", last = "";
+  for (const x of items) {
+    const d = new Date(+x.date.slice(0, 4), +x.date.slice(4, 6) - 1, +x.date.slice(6, 8));
+    const lab = d.toLocaleDateString("de-DE", {weekday: "long", day: "numeric", month: "long"});
+    if (lab !== last) { html += (last ? "</div>" : "") + `<div class="cal-day">${lab}</div><div class="card list">`; last = lab; }
+    const t = x.time >= 0 ? String(Math.floor(x.time / 100)).padStart(2, "0") + ":" + String(x.time % 100).padStart(2, "0") : "ganztags";
+    html += `<div class="item"><div class="time" style="min-width:70px">${t}</div><div class="grow">${esc(x.text)}</div>
+      <button class="danger small" onclick="delCal(${x.i})">Löschen</button></div>`;
+  }
+  box.innerHTML = html + "</div>";
+}
+async function saveCal(items, msg) {
+  items.sort((a, b) => a.date === b.date ? a.time - b.time : (a.date < b.date ? -1 : 1));
+  const cal = items.map(x => `${x.date}|${x.time}|${x.text.replace(/[\n|]/g, " ")}`).join("\n") + (items.length ? "\n" : "");
+  await setDev({cal}, msg);
+}
+function addCal() {
+  const text = $("#calText").value.trim(), date = $("#calDate").value, time = $("#calTime").value;
+  if (!text || !date) return toast("Text und Datum eingeben");
+  const items = calItems();
+  items.push({date: date.replace(/-/g, ""), time: time ? +time.replace(":", "") : -1, text});
+  $("#calText").value = ""; $("#calTime").value = "";
+  saveCal(items, "Termin gespeichert");
+}
+function delCal(i) { const items = calItems(); items.splice(i, 1); saveCal(items, "Termin gelöscht"); }
+
+// ───── Notizen
+function renderNotes() {
+  const box = $("#noteList");
+  if (!dev) { box.innerHTML = "<div class='card empty'>Verbinde dich mit dem CYD, um die Notizen zu sehen.</div>"; return; }
+  const n = dev.notes || [];
+  if (!n.length) { box.innerHTML = "<div class='card empty'>Noch keine Notizen.</div>"; return; }
+  const cols = ["#5b93ff", "#ffb13a", "#38d47d", "#ff5a67", "#8c6bff"];
+  box.innerHTML = n.map((x, i) => `<div class="card" style="border-left:4px solid ${cols[x.c % 5] || cols[0]}">
+      <textarea id="note${i}">${esc(x.t)}</textarea>
+      <div class="row" style="margin-top:8px"><button class="small" onclick="saveNote(${i})">Speichern</button>
+      <button class="danger small" onclick="delNote(${i})">Löschen</button></div></div>`).join("");
+}
+async function addNote() {
+  const t = $("#newNote").value.trim(); if (!t) return;
+  try { await api("/api/note", {i: -1, t}); $("#newNote").value = ""; toast("Notiz gespeichert"); refresh(); } catch (e) { toast("CYD nicht erreichbar"); }
+}
+async function saveNote(i) { try { await api("/api/note", {i, t: $("#note" + i).value}); toast("Gespeichert"); refresh(); } catch (e) { toast("CYD nicht erreichbar"); } }
+async function delNote(i) { if (!confirm("Notiz löschen?")) return; try { await api("/api/note", {i, del: 1}); toast("Gelöscht"); refresh(); } catch (e) { toast("CYD nicht erreichbar"); } }
+
+// ───── Geraet
+const POLL = [[41, "NRW: Rheinisch-Westfälisches Tiefland"], [42, "NRW: Ostwestfalen"], [43, "NRW: Mittelgebirge"],
+  [11, "SH: Inseln und Marschen"], [12, "SH/HH: Geest"], [20, "Mecklenburg-Vorpommern"], [31, "Westl. Niedersachsen/Bremen"],
+  [32, "Östl. Niedersachsen"], [50, "Brandenburg und Berlin"], [61, "Tiefland Sachsen-Anhalt"], [62, "Harz"],
+  [71, "Tiefland Thüringen"], [72, "Mittelgebirge Thüringen"], [81, "Tiefland Sachsen"], [82, "Mittelgebirge Sachsen"],
+  [91, "Nordhessen"], [92, "Rhein-Main"], [101, "Rhein, Pfalz, Nahe, Mosel"], [102, "Mittelgebirge Rheinland-Pfalz"],
+  [103, "Saarland"], [111, "Oberrhein, unteres Neckartal"], [112, "Hohenlohe, Neckar, Oberschwaben"],
+  [113, "Mittelgebirge Baden-Württemberg"], [121, "Allgäu, Oberbayern, Bayr. Wald"], [122, "Donauniederungen"],
+  [123, "Bayern nördl. der Donau"], [124, "Mainfranken"]];
+$("#sPoll").innerHTML = POLL.map(p => `<option value="${p[0]}">${p[1]}</option>`).join("");
+let teamsLoaded = false;
+async function loadTeams() {
+  if (teamsLoaded) return;
+  try {
+    const y = new Date(); const season = y.getMonth() >= 6 ? y.getFullYear() : y.getFullYear() - 1;
+    const t = await (await fetch("https://api.openligadb.de/getbltable/bl1/" + season)).json();
+    $("#sTeam").innerHTML = "<option value='0'>– keiner –</option>" + t.map(x => `<option value="${x.teamInfoId}">${esc(x.teamName)}</option>`).join("");
+    teamsLoaded = true;
+    if (dev) $("#sTeam").value = dev.blteam || 0;
+  } catch (e) {}
+}
+function fillDevice() {
+  if (!dev) return;
+  $("#sBright").value = dev.bright; $("#sRot").value = dev.rot; $("#sWall").checked = !!dev.wall;
+  $("#sSaver").value = dev.saver; $("#sSound").checked = !!dev.sound; $("#sCity").value = dev.city || "";
+  $("#sPoll").value = dev.pollreg; $("#sApi").value = dev.bapi || ""; $("#sTeam").value = dev.blteam || 0;
+  $("#sKey").value = ""; $("#sKey").placeholder = dev.tkkey ? "••• gespeichert – zum Ändern neu eingeben" : "kostenlos auf creativecommons.tankerkoenig.de";
+  $("#connInfo").innerHTML = "Verbunden mit <b>" + esc(host) + "</b>";
+  $("#devInfo").innerHTML = `<div class="set"><div class="t"><div>Version</div></div><div>${esc(dev.version)}</div></div>
+    <div class="set"><div class="t"><div>WLAN</div></div><div>${esc(dev.ssid)} (${dev.rssi} dBm)</div></div>
+    <div class="set"><div class="t"><div>IP-Adresse</div></div><div>${esc(dev.ip)}</div></div>
+    <div class="set"><div class="t"><div>Freier Speicher</div></div><div>${Math.round(dev.heap / 1024)} KB</div></div>`;
+}
+$("#sBright").onchange = e => setDev({bright: e.target.value});
+$("#sRot").onchange = e => setDev({rot: e.target.value}, "Ausrichtung geändert");
+$("#sWall").onchange = e => setDev({wall: e.target.checked ? 1 : 0});
+$("#sSaver").onchange = e => setDev({saver: e.target.value});
+$("#sSound").onchange = e => setDev({sound: e.target.checked ? 1 : 0});
+$("#sPoll").onchange = e => setDev({pollreg: e.target.value}, "Pollen-Region gespeichert");
+$("#sTeam").onchange = e => setDev({blteam: e.target.value}, "Lieblingsverein gespeichert");
+$("#sTeam").onfocus = loadTeams;
+async function saveCity() {
+  try { const r = await api("/api/city", {city: $("#sCity").value}); toast(r.ok ? "Ort: " + r.name : "Ort nicht gefunden"); refresh(); } catch (e) { toast("CYD nicht erreichbar"); }
+}
+function saveKey() { const k = $("#sKey").value.trim(); if (k.length < 20) return toast("Schlüssel unvollständig"); setDev({key: k}, "Schlüssel gespeichert"); }
+function saveApi() { const v = $("#sApi").value.trim(); store.set("bapi", v || "https://v6.db.transport.rest"); setDev({bapi: v}, "Fahrplan-Dienst gespeichert"); }
+
+// ───── Start
+autocomplete("depStop", loadDeps);
+autocomplete("conFrom");
+autocomplete("conTo");
+$("#depStop").value = store.get("depStop", "Jülich");
+$("#conFrom").value = store.get("conFrom", "Jülich Nord");
+$("#conTo").value = store.get("conTo", "Düren");
+$("#host").value = host;
+if (servedByDevice) $("#connCard").classList.add("hidden");
+go(store.get("tab", "bahn"));
+refresh();
+loadDeps();
+loadTeams();
+setInterval(() => { if (!document.hidden) refresh(); }, 30000);
+</script>
+</body>
+</html>
