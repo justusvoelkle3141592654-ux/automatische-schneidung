@@ -1,14 +1,26 @@
 {
-  "name": "CYD Mini-Apps 6 (Nachrichten, Wetter, Sprit, Kriegszähler, Notizen, Uhr, Spiele, Videos)",
-  "version": "7.0.0",
+  "name": "CYD Mini-Apps 7.1 (Nachrichten, Wetter, Bahn, Browser, Fußball, Kalender, Notizen, Uhr, Spiele)",
+  "version": "7.1.0",
   "builds": [
     {
       "chipFamily": "ESP32",
       "parts": [
-        { "path": "firmware/bootloader.bin",  "offset": 4096  },
-        { "path": "firmware/partitions.bin",  "offset": 32768 },
-        { "path": "firmware/boot_app0.bin",   "offset": 57344 },
-        { "path": "firmware/firmware.bin",    "offset": 65536 }
+        {
+          "path": "firmware/bootloader.bin",
+          "offset": 4096
+        },
+        {
+          "path": "firmware/partitions.bin",
+          "offset": 32768
+        },
+        {
+          "path": "firmware/boot_app0.bin",
+          "offset": 57344
+        },
+        {
+          "path": "firmware/firmware.bin",
+          "offset": 65536
+        }
       ]
     }
   ]
