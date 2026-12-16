@@ -34,6 +34,7 @@ const Tile TILES[] = {
     {"war", "Kriege", ui::IC_WAR, rgb(120, 130, 160), rgb(70, 78, 110), apps::war},
     {"calc", "Rechner", ui::IC_CALC, rgb(150, 156, 180), rgb(90, 96, 124), apps::calc},
     {"photos", "Bilder", ui::IC_PHOTO, rgb(255, 120, 200), rgb(200, 70, 220), apps::photos},
+    {"wallview", "Hintergrundbild", ui::IC_PHOTO, rgb(120, 200, 255), rgb(60, 110, 230), apps::wallview},
     {"dice", "Würfel", ui::IC_DICE, rgb(240, 110, 120), rgb(190, 50, 90), apps::dice},
     {"videos", "Videos", ui::IC_VIDEO, rgb(255, 90, 140), rgb(190, 40, 120), apps::videos},
     {"perso", "Personalisieren", ui::IC_PALETTE, rgb(255, 150, 90), rgb(220, 70, 160), apps::perso},

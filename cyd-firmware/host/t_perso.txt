@@ -22,11 +22,23 @@ go home
 frames 3
 shot pe_home_grad
 go photos
-frames 60
+frames 30
 shot ph_user
-tap 170 222
+tap 80 216
+frames 3
+shot ph_busy
 frames 60
 shot ph_wall
+frames 200
+shot ph_full
+tap 160 120
+frames 10
+shot ph_ctrl
+go wallview
+frames 5
+shot wv_hint
+frames 120
+shot wv_full
 go home
 frames 3
 shot pe_home_wall
@@ -45,12 +57,18 @@ go perso
 frames 3
 shot pe_port
 go photos
-frames 60
+frames 200
 shot ph_port
+go wallview
+frames 120
+shot wv_port
 rot 0
 frames 3
 go photos
 tap 300 120
+frames 30
 tap 300 120
 frames 4
+shot ph_slide
+frames 30
 shot ph_cat

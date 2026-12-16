@@ -81,7 +81,7 @@ int main(int argc, char** argv) {
             struct { const char* n; App* (*f)(); } L[] = {
                 {"snake", apps::snake}, {"maze", apps::maze}, {"blocks", apps::blocks}, {"fly", apps::fly},
                 {"ttt", apps::ttt}, {"quiz", apps::quiz}, {"2048", apps::game2048}, {"sudoku", apps::sudoku},
-                {"dice", apps::dice}, {"bahn", apps::bahn}, {"sport", apps::sport}, {"warn", apps::warn}, {"cal", apps::calendar}, {"browser", apps::browser}, {"perso", apps::perso}, {"photos", apps::photos}, {"news", apps::news}, {"home", apps::home}, {"settings", apps::settings}};
+                {"dice", apps::dice}, {"bahn", apps::bahn}, {"sport", apps::sport}, {"warn", apps::warn}, {"cal", apps::calendar}, {"browser", apps::browser}, {"perso", apps::perso}, {"photos", apps::photos}, {"wallview", apps::wallview}, {"news", apps::news}, {"home", apps::home}, {"settings", apps::settings}};
             for (auto& x : L) if (!strcmp(x.n, s)) core::go(x.f());
             for (int i = 0; i < 3; i++) core::frame();
         } else if (!strcmp(cmd, "photo")) {  // photo <platz> <datei>

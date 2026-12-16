@@ -1,5 +1,6 @@
 #include "jpeg.h"
 #include "plat.h"
+#include "gfx.h"
 #include <stdlib.h>
 #include <string.h>
 extern "C" {
@@ -129,7 +130,8 @@ namespace {
 struct ScrCtx {
     const uint8_t* data;
     size_t len, pos;
-    int x, y, dw, dh, sw, sh;
+    int ox, oy, dw, dh, sw, sh;  // skaliertes Bild liegt bei (ox,oy) mit Groesse dw x dh
+    int cx0, cy0, cx1, cy1;      // nur in diesem Rechteck zeichnen
 };
 size_t scrIn(JDEC* jd, uint8_t* buf, size_t n) {
     ScrCtx* c = (ScrCtx*)jd->device;
@@ -138,48 +140,86 @@ size_t scrIn(JDEC* jd, uint8_t* buf, size_t n) {
     c->pos += n;
     return n;
 }
-uint16_t scrTmp[40 * 40];
+const int TMP = 48;
+uint16_t scrTmp[TMP * TMP];
 int scrOut(JDEC* jd, void* bitmap, JRECT* r) {
     ScrCtx* c = (ScrCtx*)jd->device;
     const uint16_t* src = (const uint16_t*)bitmap;
-    int bw = r->right - r->left + 1;
-    int dx0 = r->left * c->dw / c->sw, dx1 = (r->right + 1) * c->dw / c->sw;
-    int dy0 = r->top * c->dh / c->sh, dy1 = (r->bottom + 1) * c->dh / c->sh;
-    int w = dx1 - dx0, h = dy1 - dy0;
+    int bw = r->right - r->left + 1, bh = r->bottom - r->top + 1;
+    int x0 = c->ox + (int)((long)r->left * c->dw / c->sw), x1 = c->ox + (int)((long)(r->right + 1) * c->dw / c->sw);
+    int y0 = c->oy + (int)((long)r->top * c->dh / c->sh), y1 = c->oy + (int)((long)(r->bottom + 1) * c->dh / c->sh);
+    if (x0 < c->cx0) x0 = c->cx0;
+    if (y0 < c->cy0) y0 = c->cy0;
+    if (x1 > c->cx1) x1 = c->cx1;
+    if (y1 > c->cy1) y1 = c->cy1;
+    int w = x1 - x0, h = y1 - y0;
     if (w <= 0 || h <= 0) return 1;
-    if (w == bw && h == r->bottom - r->top + 1) {  // 1:1
-        plat::pushRect(c->x + dx0, c->y + dy0, w, h, src);
-        return 1;
-    }
-    if (w > 40 || h > 40) return 1;
-    for (int j = 0; j < h; j++) {
-        int sy = (dy0 + j) * c->sh / c->dh - r->top;
-        if (sy < 0) sy = 0;
-        if (sy > r->bottom - r->top) sy = r->bottom - r->top;
-        for (int i = 0; i < w; i++) {
-            int sx = (dx0 + i) * c->sw / c->dw - r->left;
-            if (sx < 0) sx = 0;
-            if (sx >= bw) sx = bw - 1;
-            scrTmp[j * w + i] = src[sy * bw + sx];
+    for (int ty = y0; ty < y1; ty += TMP) {
+        int hh = y1 - ty < TMP ? y1 - ty : TMP;
+        for (int tx = x0; tx < x1; tx += TMP) {
+            int ww = x1 - tx < TMP ? x1 - tx : TMP;
+            for (int j = 0; j < hh; j++) {
+                int sy = (int)((long)(ty + j - c->oy) * c->sh / c->dh) - r->top;
+                if (sy < 0) sy = 0;
+                if (sy >= bh) sy = bh - 1;
+                const uint16_t* srow = src + sy * bw;
+                uint16_t* d = scrTmp + j * ww;
+                for (int i = 0; i < ww; i++) {
+                    int sx = (int)((long)(tx + i - c->ox) * c->sw / c->dw) - r->left;
+                    if (sx < 0) sx = 0;
+                    if (sx >= bw) sx = bw - 1;
+                    d[i] = srow[sx];
+                }
+            }
+            plat::pushRect(tx, ty, ww, hh, scrTmp);
         }
     }
-    plat::pushRect(c->x + dx0, c->y + dy0, w, h, scrTmp);
     return 1;
 }
-}  // namespace
-
-bool jpegDecodeToScreen(const uint8_t* data, size_t len, int x, int y, int dw, int dh) {
+bool drawScreen(const uint8_t* data, size_t len, ScrCtx& c, bool cover, int bx, int by, int bwid, int bhei) {
     if (!data || len < 4 || data[0] != 0xFF || data[1] != 0xD8) return false;
     static void* work = nullptr;  // nur Haupt-Task -> darf wiederverwendet werden
     if (!work) work = malloc(4096);
     if (!work) return false;
-    ScrCtx c;
     c.data = data; c.len = len; c.pos = 0;
-    c.x = x; c.y = y; c.dw = dw; c.dh = dh;
     JDEC jd;
     memset(&jd, 0, sizeof jd);  // TJpgDec setzt nicht alle Felder selbst
     if (jd_prepare(&jd, scrIn, work, 4096, &c) != JDR_OK) return false;
-    c.sw = jd.width;
-    c.sh = jd.height;
-    return jd_decomp(&jd, scrOut, 0) == JDR_OK;
+    // groessere Bilder schon im Decoder verkleinern
+    int scale = 0;
+    while (scale < 3 && (int)(jd.width >> (scale + 1)) >= bwid && (int)(jd.height >> (scale + 1)) >= bhei) scale++;
+    c.sw = jd.width >> scale;
+    c.sh = jd.height >> scale;
+    if (c.sw < 1 || c.sh < 1) return false;
+    if (cover) {
+        // so skalieren, dass die Box ganz gefuellt ist, mittig
+        if ((long)c.sw * bhei > (long)c.sh * bwid) { c.dh = bhei; c.dw = (int)((long)c.sw * bhei / c.sh); }
+        else { c.dw = bwid; c.dh = (int)((long)c.sh * bwid / c.sw); }
+        c.ox = bx + (bwid - c.dw) / 2;
+        c.oy = by + (bhei - c.dh) / 2;
+    }
+    if (c.cx0 < 0) c.cx0 = 0;
+    if (c.cy0 < 0) c.cy0 = 0;
+    if (c.cx1 > SCR_W) c.cx1 = SCR_W;
+    if (c.cy1 > SCR_H) c.cy1 = SCR_H;
+    return jd_decomp(&jd, scrOut, (uint8_t)scale) == JDR_OK;
+}
+}  // namespace
+
+bool jpegDecodeToScreen(const uint8_t* data, size_t len, int x, int y, int dw, int dh) {
+    ScrCtx c;
+    memset(&c, 0, sizeof c);
+    c.ox = x; c.oy = y; c.dw = dw; c.dh = dh;
+    c.cx0 = x; c.cy0 = y; c.cx1 = x + dw; c.cy1 = y + dh;
+    // ohne cover: ganze Flaeche gestreckt; Skalierung im Decoder nur wenn gross genug
+    return drawScreen(data, len, c, false, x, y, dw, dh);
+}
+
+bool jpegDrawCover(const uint8_t* data, size_t len, int x, int y, int w, int h, int clipY0, int clipY1) {
+    ScrCtx c;
+    memset(&c, 0, sizeof c);
+    c.cx0 = x; c.cx1 = x + w;
+    c.cy0 = clipY0 > y ? clipY0 : y;
+    c.cy1 = clipY1 < y + h ? clipY1 : y + h;
+    return drawScreen(data, len, c, true, x, y, w, h);
 }

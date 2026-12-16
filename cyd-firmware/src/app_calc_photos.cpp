@@ -150,7 +150,9 @@ class Photos : public App {
     int idx = 0;
     float slide = 0;  // Pixelverschiebung beim Wischen
     bool drag = false;
-    bool show = false;
+    bool show = false;      // Diashow
+    bool ctrl = false;      // Bedienelemente sichtbar (nach Tippen, verschwinden von selbst)
+    uint32_t ctrlUntil = 0;
     uint32_t lastSwitch = 0;
     // eigene Fotos (JPEG im Flash) werden nach dem Zeichnen direkt aufs Display dekodiert
     int user[store::NPHOTO];
@@ -161,6 +163,8 @@ class Photos : public App {
     int wallJob = -1;  // Foto, das als Hintergrund gesetzt werden soll
     uint32_t wallJobFrame = 0;
 
+    static const int TOP = 40, BOT = 48;  // Hoehe der Bedienleisten
+
     int count() const { return nUser + 6; }
     bool isUser(int i) const { return i < nUser; }
     void scan() {
@@ -170,41 +174,61 @@ class Photos : public App {
             if (store::photo(i, len)) user[nUser++] = i;
         if (idx >= count()) idx = 0;
     }
-    // Bildflaeche fuer eigene Fotos (4:3)
-    int ux() const { return (SCR_W - 232) / 2; }
-    int uy() const { return isPortrait() ? 50 : 41; }
-    void go(int d) {
-        idx = (idx + d + count()) % count();
+    void repaint() {
         have = false;
         needPaint = false;
         core::invalidate();
     }
+    void go(int d) {
+        idx = (idx + d + count()) % count();
+        repaint();
+    }
+    void showCtrl(bool on) {
+        if (on) ctrlUntil = core::now + 4500;
+        if (ctrl != on) { ctrl = on; repaint(); }
+    }
+    // Bild ganz ausfuellen (cover), um dx verschoben
+    void drawBuiltin(Gfx& g, int i, int dx) {
+        int S = SCR_W > SCR_H ? SCR_W : SCR_H;
+        g.blitScaled((SCR_W - S) / 2 + dx, (SCR_H - S) / 2, S, S, PHOTOS[i - nUser], PHOTO_SIZE, PHOTO_SIZE);
+    }
+    // Knopf in der unteren Leiste: 0 = Hintergrund, 1 = Diashow
+    void btnRect(int k, int& x, int& y, int& w, int& h) const {
+        h = 30;
+        y = SCR_H - BOT + (BOT - h) / 2;
+        if (k == 0) { w = isPortrait() ? 128 : 140; x = 10; }
+        else { w = isPortrait() ? 84 : 100; x = SCR_W - 10 - w; }
+    }
 
 public:
     const char* name() override { return "Bilder"; }
-    float pstep() const { return isPortrait() ? 244.f : 198.f; }
     bool portraitOK() override { return true; }
+    int bgDim() override { return -1; }
+    bool allowSaver() override { return !show; }
     void enter() override {
         slide = 0;
         show = false;
+        ctrl = true;
+        ctrlUntil = core::now + 3500;
         have = needPaint = false;
         wallJob = -1;
         scan();
         if (nUser) idx = 0;
     }
-    bool animated() override { return drag || fabsf(slide) > 0.5f || show || needPaint || wallJob >= 0; }
-    bool keepBand(int y) override {
-        if (!have || !isUser(idx) || core::frameCount <= bgFrame) return false;
-        return y + BAND_H > uy() && y < uy() + 174;
+    bool animated() override { return drag || fabsf(slide) > 0.5f || show || ctrl || needPaint || wallJob >= 0; }
+    bool keepBand(int) override {
+        // Foto steht schon auf dem Display: nichts neu zeichnen
+        return have && isUser(idx) && !needPaint && core::frameCount > bgFrame;
     }
     void tick() override {
-        if (!drag) {
+        if (!drag && slide != 0) {
             slide *= 0.6f;
-            if (fabsf(slide) < 0.5f) slide = 0;
+            if (fabsf(slide) < 0.5f) { slide = 0; core::invalidate(); }
         }
-        if (show && core::now - lastSwitch > 5000) {
+        if (ctrl && !drag && wallJob < 0 && (int32_t)(core::now - ctrlUntil) > 0) showCtrl(false);
+        if (show && !ctrl && core::now - lastSwitch > 6000) {
             go(1);
-            slide = isUser(idx) ? 0 : 200;
+            slide = isUser(idx) ? 0 : (float)SCR_W * 0.6f;
             lastSwitch = core::now;
         }
         if (needPaint && dirtyOverlay && !core::overlayActive()) { dirtyOverlay = false; core::invalidate(); return; }
@@ -212,7 +236,8 @@ public:
             size_t len;
             const uint8_t* d = store::photo(user[idx], len);
             needPaint = false;
-            if (d && jpegDecodeToScreen(d, len, ux(), uy(), 232, 174)) have = true;
+            int y0 = ctrl ? TOP : 0, y1 = ctrl ? SCR_H - BOT : SCR_H;
+            if (d && jpegDrawCover(d, len, 0, 0, SCR_W, SCR_H, y0, y1)) have = true;
         }
         if (wallJob >= 0 && core::frameCount > wallJobFrame) {
             int i = wallJob;
@@ -221,66 +246,65 @@ public:
             if (ok) {
                 perso::setWallSrc(i);
                 perso::setWall(perso::W_CUSTOM);
+                core::toast("Als Hintergrund gesetzt", 2200);
+            } else {
+                char b[64];
+                snprintf(b, sizeof b, "Hat nicht geklappt: %s", store::lastError());
+                core::toast(b, 3500);
             }
-            have = false;
-            core::toast(ok ? "Als Hintergrund gesetzt" : "Das hat nicht geklappt", 2200);
-            core::invalidate();
+            repaint();
         }
     }
     void draw(Gfx& g) override {
-        char title[32];
-        snprintf(title, sizeof title, "Bilder  %d/%d", idx + 1, count());
-        ui::header(g, title);
-        const int S = isPortrait() ? 220 : 174;
-        int y = isPortrait() ? 50 : 41;
+        g.fill(rgb(0, 0, 0));
         for (int k = -1; k <= 1; k++) {
+            if (k != 0 && (count() < 2 || slide == 0)) continue;
             int i = (idx + k + count()) % count();
-            if (k != 0 && count() < 2) continue;
+            int dx = (int)slide + k * SCR_W;
+            if (dx >= SCR_W || dx <= -SCR_W) continue;
             if (isUser(i)) {
-                int x = ux() + (int)slide + k * (232 + 24);
-                if (x > SCR_W || x + 232 < 0) continue;
-                g.setClip(0, uy(), SCR_W, 174);
-                g.fillRoundRect(x, uy(), 232, 174, 8, col::CARD);
-                ui::icon(g, ui::IC_PHOTO, x + 116.f, uy() + 87.f, 40, col::DIM);
-                g.resetClip();
+                ui::icon(g, ui::IC_PHOTO, SCR_W / 2.f + dx, SCR_H / 2.f, 40, rgb(60, 66, 84));
                 // diese Flaeche wird gerade neu gezeichnet -> Foto danach wieder drauf
-                if (k == 0 && g.visible(x, uy(), 232, 174)) {
+                if (k == 0 && slide == 0) {
                     have = false;
                     needPaint = true;
                     bgFrame = core::frameCount;
                     dirtyOverlay = core::overlayActive();
                 }
             } else {
-                int x = (SCR_W - S) / 2 + (int)slide + k * (S + 24);
-                if (x > SCR_W || x + S < 0) continue;
-                g.setClip(0, y, SCR_W, S);
-                g.blitScaled(x, y, S, S, PHOTOS[i - nUser], PHOTO_SIZE, PHOTO_SIZE);
-                g.resetClip();
+                drawBuiltin(g, i, dx);
             }
         }
-        // Pfeile & Info
-        int ay = y + S / 2, by = SCR_H - 22;
-        if (!isPortrait()) {
-            g.fillCircleA(20, ay, 15, rgb(16, 22, 40), 200);
-            ui::icon(g, ui::IC_BACK, 19, ay, 17, col::TEXT);
-            g.fillCircleA(SCR_W - 20, ay, 15, rgb(16, 22, 40), 200);
-            g.line(SCR_W - 23, ay - 7, SCR_W - 16, ay, 2.4f, col::TEXT);
-            g.line(SCR_W - 16, ay, SCR_W - 23, ay + 7, 2.4f, col::TEXT);
+        if (ctrl) {
+            // obere Leiste: Schliessen, Name, Zaehler
+            g.fillRectA(0, 0, SCR_W, TOP, rgb(0, 0, 0), 170);
+            g.fillCircleA(22, TOP / 2, 15, rgb(255, 255, 255), 40);
+            g.line(16, TOP / 2 - 6, 28, TOP / 2 + 6, 2.4f, col::TEXT);
+            g.line(28, TOP / 2 - 6, 16, TOP / 2 + 6, 2.4f, col::TEXT);
+            char nm[40];
+            if (isUser(idx)) snprintf(nm, sizeof nm, "Foto %d", user[idx] + 1);
+            else snprintf(nm, sizeof nm, "%s", PIC_NAMES[idx - nUser]);
+            g.textFit(46, (TOP - F_BODYB.lineH) / 2, nm, SCR_W - 110, F_BODYB, col::TEXT);
+            char cnt[16];
+            snprintf(cnt, sizeof cnt, "%d / %d", idx + 1, count());
+            g.text(SCR_W - 12, (TOP - F_SMALL.lineH) / 2, cnt, F_SMALL, col::MUTE, AL_RIGHT);
+            // untere Leiste
+            g.fillRectA(0, SCR_H - BOT, SCR_W, BOT, rgb(0, 0, 0), 170);
+            int x, y, w, h;
+            if (isUser(idx)) {
+                bool cur = perso::wall == perso::W_CUSTOM && perso::wallSrc == user[idx];
+                btnRect(0, x, y, w, h);
+                g.fillRoundRect(x, y, w, h, h / 2, cur ? col::GOOD : col::ACCENT);
+                g.text(x + w / 2, y + (h - F_SMALL.lineH) / 2, cur ? "Ist Hintergrund" : "Als Hintergrund", F_SMALL, col::WHITE, AL_CENTER);
+            } else {
+                btnRect(0, x, y, w, h);
+                g.text(x + 2, y + (h - F_SMALL.lineH) / 2, nUser ? "Beispielbild" : "Eigene Fotos: Begleit-App", F_SMALL, col::DIM);
+            }
+            btnRect(1, x, y, w, h);
+            g.fillRoundRect(x, y, w, h, h / 2, show ? col::ACCENT : rgb(255, 255, 255));
+            if (!show) g.fillRoundRectA(x, y, w, h, h / 2, rgb(30, 34, 50), 200);
+            g.text(x + w / 2, y + (h - F_SMALL.lineH) / 2, show ? "Diashow an" : "Diashow", F_SMALL, col::TEXT, AL_CENTER);
         }
-        char nm[24];
-        if (isUser(idx)) snprintf(nm, sizeof nm, "Foto %d", user[idx] + 1);
-        else snprintf(nm, sizeof nm, "%s", PIC_NAMES[idx - nUser]);
-        if (isPortrait()) g.text(SCR_W / 2, by - 26, nm, F_BODYB, col::TEXT, AL_CENTER);
-        else g.textFit(14, by, nm, isUser(idx) ? 110 : 150, F_BODYB, col::TEXT);
-        if (isUser(idx)) {
-            bool cur = perso::wall == perso::W_CUSTOM && perso::wallSrc == user[idx];
-            g.fillRoundRect(SCR_W - 196, by - 2, 96, 20, 10, cur ? col::GOOD : col::ACCENT);
-            g.text(SCR_W - 148, by + 1, cur ? "Ist Hintergrund" : "Als Hintergrund", F_SMALL, col::WHITE, AL_CENTER);
-        } else if (!nUser && !isPortrait()) {
-            g.text(SCR_W / 2 - 10, by + 1, "Eigene Fotos: Begleit-App", F_SMALL, col::DIM, AL_CENTER);
-        }
-        g.fillRoundRect(SCR_W - 92, by - 2, 80, 20, 10, show ? col::ACCENT : col::CARD);
-        g.text(SCR_W - 52, by + 1, show ? "Diashow an" : "Diashow", F_SMALL, col::TEXT, AL_CENTER);
         if (wallJob >= 0) {
             ui::glass(g, SCR_W / 2 - 110, SCR_H / 2 - 26, 220, 52, 12, 235);
             ui::spinner(g, SCR_W / 2 - 80, SCR_H / 2, 10, col::ACCENT);
@@ -289,33 +313,85 @@ public:
     }
     void onTouch(const TouchEv& e) override {
         if (wallJob >= 0) return;
-        if (ui::backHit(e)) { core::home(); return; }
-        if (e.type == TouchEv::MOVE && (drag || (abs(e.dx()) > 10 && e.y0 > 40 && e.y0 < SCR_H - 40))) {
+        if (e.type == TouchEv::MOVE && (drag || (abs(e.dx()) > 12 && abs(e.dx()) > abs(e.dy())))) {
             drag = true;
             slide = (float)e.dx();
             have = false;
+            needPaint = false;
             core::invalidate();
         } else if (e.type == TouchEv::UP && drag) {
             drag = false;
-            if (e.dx() < -50) { go(1); slide += pstep(); }
-            else if (e.dx() > 50) { go(-1); slide -= pstep(); }
+            if (e.dx() < -50) { go(1); slide += SCR_W; }
+            else if (e.dx() > 50) { go(-1); slide -= SCR_W; }
+            lastSwitch = core::now;
             core::invalidate();
+        } else if (e.type == TouchEv::UP && !e.moved) {
+            // nichts
+        } else if (e.type == TouchEv::UP && e.dy() > 70 && abs(e.dx()) < 50) {
+            core::home();  // nach unten wischen = zurueck
         } else if (e.type == TouchEv::TAP) {
-            int by = SCR_H - 22;
-            if (e.y > by - 8 && e.x > SCR_W - 96) { show = !show; lastSwitch = core::now; }
-            else if (e.y > by - 8 && isUser(idx) && e.x > SCR_W - 200 && e.x < SCR_W - 96) {
-                wallJob = user[idx];
-                wallJobFrame = core::frameCount + 1;
-                have = false;
+            if (ctrl) {
+                if (e.y < TOP && e.x < 60) { core::home(); return; }
+                int x, y, w, h;
+                btnRect(1, x, y, w, h);
+                if (hitR(e, x, y, w, h)) {
+                    show = !show;
+                    lastSwitch = core::now;
+                    if (show) showCtrl(false);
+                    else { ctrlUntil = core::now + 4500; repaint(); }
+                    return;
+                }
+                btnRect(0, x, y, w, h);
+                if (isUser(idx) && hitR(e, x, y, w, h)) {
+                    wallJob = user[idx];
+                    wallJobFrame = core::frameCount + 1;
+                    ctrlUntil = core::now + 4500;
+                    repaint();
+                    return;
+                }
+                if (e.y < TOP || e.y > SCR_H - BOT) { ctrlUntil = core::now + 4500; return; }
             }
-            else if (e.x < 44) { go(-1); slide = -pstep(); }
-            else if (e.x > SCR_W - 44) { go(1); slide = pstep(); }
-            core::invalidate();
+            // Raender: blaettern, Mitte: Bedienung ein/aus
+            if (e.x < SCR_W / 5) { go(-1); slide = -(float)SCR_W * 0.6f; lastSwitch = core::now; }
+            else if (e.x > SCR_W - SCR_W / 5) { go(1); slide = (float)SCR_W * 0.6f; lastSwitch = core::now; }
+            else showCtrl(!ctrl);
         }
+    }
+    static bool hitR(const TouchEv& e, int x, int y, int w, int h) {
+        return e.x >= x - 6 && e.x < x + w + 6 && e.y >= y - 8 && e.y < y + h + 8;
     }
 };
 Photos photosInst;
+
+// ───────────────────────────────── Hintergrundbild: nur das Bild, keine Apps
+class WallView : public App {
+    uint32_t hintUntil = 0;
+public:
+    const char* name() override { return "Hintergrundbild"; }
+    bool portraitOK() override { return true; }
+    bool allowSaver() override { return false; }  // Bilderrahmen: bleibt an
+    int bgDim() override { return -1; }
+    void enter() override { hintUntil = core::now + 2500; }
+    bool animated() override { return hintUntil && (int32_t)(core::now - hintUntil) < 200; }
+    void tick() override {
+        if (hintUntil && (int32_t)(core::now - hintUntil) > 0) { hintUntil = 0; core::invalidate(); }
+    }
+    void draw(Gfx& g) override {
+        ui::wallpaperFull(g);
+        if (hintUntil) {
+            const char* t = "Tippen zum Schließen";
+            int w = textWidth(t, F_SMALL) + 24;
+            g.fillRoundRectA((SCR_W - w) / 2, SCR_H - 34, w, 22, 11, rgb(0, 0, 0), 150);
+            g.text(SCR_W / 2, SCR_H - 31, t, F_SMALL, col::TEXT, AL_CENTER);
+        }
+    }
+    void onTouch(const TouchEv& e) override {
+        if (e.type == TouchEv::TAP) core::home();
+    }
+};
+WallView wallViewInst;
 }  // namespace
 
 App* apps::calc() { return &calcInst; }
 App* apps::photos() { return &photosInst; }
+App* apps::wallview() { return &wallViewInst; }

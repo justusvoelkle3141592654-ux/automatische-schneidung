@@ -15,3 +15,6 @@ bool jpegDecodeParts(const uint8_t* data, size_t len, uint16_t* const* parts, in
 // Dekodiert und schreibt direkt aufs Display (plat::pushRect), auf dw x dh skaliert.
 // Braucht nur ~5 KB Arbeitsspeicher. Nur aus dem Haupt-Task aufrufen.
 bool jpegDecodeToScreen(const uint8_t* data, size_t len, int x, int y, int dw, int dh);
+// Fuellt die Box (x,y,w,h) ganz aus ("cover", mittig zugeschnitten), direkt aufs Display.
+// Gezeichnet werden nur die Zeilen clipY0..clipY1-1. Nur aus dem Haupt-Task.
+bool jpegDrawCover(const uint8_t* data, size_t len, int x, int y, int w, int h, int clipY0, int clipY1);

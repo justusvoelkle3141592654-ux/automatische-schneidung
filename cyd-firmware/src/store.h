@@ -40,4 +40,6 @@ void abort();
 bool deletePhoto(int i);
 // Foto i als Hintergrund (quer + hoch) umrechnen. Dauert ~1-2 s, nur aus dem Haupt-Task.
 bool wallFromPhoto(int i);
+// Grund des letzten Fehlschlags (fuer Anzeige)
+const char* lastError();
 }  // namespace store

@@ -84,6 +84,7 @@ void glass(Gfx& g, int x, int y, int w, int h, int r = 12, uint8_t a = 200);
 // Kopfzeile mit Zurueck-Pfeil, Titel und Uhrzeit/WLAN rechts
 void header(Gfx& g, const char* title, bool back = true, uint16_t accent = col::ACCENT);
 bool backHit(const TouchEv& e);
+void wallpaperFull(Gfx& g);
 void statusIcons(Gfx& g, int rightX, int y);
 void wifiIcon(Gfx& g, int x, int y, uint16_t c, int bars);
 void button(Gfx& g, int x, int y, int w, int h, const char* label, uint16_t bg, uint16_t fg = col::TEXT,

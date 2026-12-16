@@ -227,7 +227,7 @@ nav.tabs{display:none}
     <section class="page hidden" data-page="gallery">
       <div class="ptitle"><h1>Galerie</h1></div>
       <p class="lead">Bis zu 10 eigene Fotos. Sie erscheinen in der Bilder-App und lassen sich als Hintergrund nutzen.</p>
-      <div class="drop" id="drop"><b>Fotos hierher ziehen</b> oder tippen zum Auswählen<br><span class="small">Werden automatisch auf 320 × 240 zugeschnitten</span></div>
+      <div class="drop" id="drop"><b>Fotos hierher ziehen</b> oder tippen zum Auswählen<br><span class="small">Werden automatisch verkleinert – Quer- und Hochformat bleiben erhalten</span></div>
       <input type="file" id="photoFile" accept="image/*" multiple hidden>
       <div class="progress hidden" id="upProg"><div></div></div>
       <div class="gallery" id="gallery"></div>
@@ -337,7 +337,7 @@ const TABS = [["home", "Übersicht"], ["look", "Aussehen"], ["gallery", "Galerie
 // Farben der Kacheln wie auf dem Geraet
 const TILE = {news:["#ff5e62","#d62850"],weather:["#46a0ff","#285ae6"],browser:["#50c8ff","#286edc"],bahn:["#f05050","#b41e32"],cal:["#ff786e","#dc465a"],
   clock:["#50dcaa","#14a082"],notes:["#ffd650","#f0a01e"],sport:["#5ac878","#1e8246"],warn:["#ffc446","#f0821e"],fuel:["#ffaa3c","#f06e1e"],war:["#7882a0","#464e6e"],
-  calc:["#969cb4","#5a607c"],photos:["#ff78c8","#c846dc"],dice:["#f06e78","#be325a"],videos:["#ff5a8c","#be2878"],perso:["#ff965a","#dc46a0"],settings:["#828ca5","#505870"],
+  calc:["#969cb4","#5a607c"],photos:["#ff78c8","#c846dc"],wallview:["#78c8ff","#3c6ee6"],dice:["#f06e78","#be325a"],videos:["#ff5a8c","#be2878"],perso:["#ff965a","#dc46a0"],settings:["#828ca5","#505870"],
   snake:["#5adc6e","#1e9650"],blocks:["#00c8e6","#0078c8"],"2048":["#ffb450","#f07828"],sudoku:["#64c8c8","#288296"],ttt:["#be6eff","#783cdc"],maze:["#6e78ff","#463cc8"],
   fly:["#78d2ff","#3c8cf0"],quiz:["#ff8c5a","#e6503c"]};
 const ACCENTS = [["#528cff","Blau"],["#8a63ff","Violett"],["#1ec3c8","Türkis"],["#34c878","Grün"],["#ff9a2e","Orange"],["#ff5468","Rot"],["#ff5fb4","Pink"],["#e6be3c","Gold"]];
@@ -477,9 +477,46 @@ function renderWalls() {
   $$("#walls [data-p]").forEach(b => b.onclick = () => wallFromPhoto(+b.dataset.p));
   $("#walls [data-add]").onclick = () => go("gallery");
 }
+// Bild "cover" auf W x H zuschneiden und als RGB565 (little endian, wie im CYD-Speicher) liefern
+function toRgb565(img, W, H) {
+  const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  const c = cv.getContext("2d"), s = Math.max(W / img.width, H / img.height), w = img.width * s, h = img.height * s;
+  c.imageSmoothingQuality = "high"; c.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
+  const d = c.getImageData(0, 0, W, H).data, out = new Uint8Array(W * H * 2);
+  for (let i = 0, j = 0; i < d.length; i += 4, j += 2) {
+    const v = ((d[i] >> 3) << 11) | ((d[i + 1] >> 2) << 5) | (d[i + 2] >> 3);
+    out[j] = v & 255; out[j + 1] = v >> 8;
+  }
+  return out;
+}
+function sendWall(bytes, o) {
+  return new Promise((res, rej) => {
+    const fd = new FormData(); fd.append("f", new Blob([bytes], {type: "application/octet-stream"}), "wall.bin");
+    const x = new XMLHttpRequest(); x.open("POST", base() + "/api/wall?o=" + o); x.timeout = 30000;
+    x.onload = () => x.status === 200 ? res() : rej(new Error(x.status));
+    x.onerror = x.ontimeout = () => rej(new Error("net")); x.send(fd);
+  });
+}
 async function wallFromPhoto(i) {
   toast("Hintergrund wird erstellt …");
-  if (await setDev({wallPhoto: i}, "Als Hintergrund gesetzt", 20000)) { wallImgKey = ""; loadWallImage(); }
+  let ok = false;
+  // 1. der CYD rechnet das Bild selbst um
+  try { await api("/api/set", {wallPhoto: i}, 25000); ok = true; } catch (e) {}
+  // 2. sonst rechnet der Browser und laedt das fertige Bild hoch
+  if (!ok) {
+    try {
+      const r = await fetch(base() + "/api/photo?i=" + i + "&v=" + Date.now());
+      if (!r.ok) throw new Error(r.status);
+      const img = await createImageBitmap(await r.blob());
+      await sendWall(toRgb565(img, 240, 320), 1);
+      await sendWall(toRgb565(img, 320, 240), 0);
+      await api("/api/set", {wallSrc: i});
+      ok = true;
+    } catch (e) {}
+  }
+  toast(ok ? "Als Hintergrund gesetzt" : "Das hat nicht geklappt – CYD erreichbar?");
+  await refresh();
+  if (ok) { wallImgKey = ""; loadWallImage(); }
 }
 
 // ───── Kachelstil
@@ -517,9 +554,11 @@ drop.ondrop = e => { e.preventDefault(); drop.classList.remove("over"); uploadFi
 $("#photoFile").onchange = e => { uploadFiles([...e.target.files]); e.target.value = ""; };
 function loadImg(f) { return new Promise((res, rej) => { const img = new Image(); img.onload = () => res(img); img.onerror = rej; img.src = URL.createObjectURL(f); }); }
 async function toJpeg(img) {
-  const cv = document.createElement("canvas"); cv.width = 320; cv.height = 240;
-  const c = cv.getContext("2d"), s = Math.max(320 / img.width, 240 / img.height), w = img.width * s, h = img.height * s;
-  c.imageSmoothingQuality = "high"; c.drawImage(img, (320 - w) / 2, (240 - h) / 2, w, h);
+  // laengste Seite 320 px, Seitenverhaeltnis bleibt (Hochformat-Fotos bleiben hoch)
+  const s = 320 / Math.max(img.width, img.height), W = Math.max(1, Math.round(img.width * s)), H = Math.max(1, Math.round(img.height * s));
+  const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  const c = cv.getContext("2d");
+  c.imageSmoothingQuality = "high"; c.drawImage(img, 0, 0, W, H);
   for (let q = .9; q > .3; q -= .1) {
     const b = await new Promise(r => cv.toBlob(r, "image/jpeg", q));
     if (b && b.size < 56000) return b;

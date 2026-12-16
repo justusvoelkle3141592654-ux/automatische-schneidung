@@ -1,0 +1,22 @@
+wifi 1
+frames 3
+photo 2 host/fixtures/user3.jpg
+go photos
+frames 200
+shot p2_land
+tap 160 120
+frames 5
+tap 80 216
+frames 60
+go wallview
+frames 120
+shot p2_wv
+rot 1
+frames 3
+go photos
+frames 200
+shot p2_port
+go home
+frames 3
+shot p2_home_port
+rot 0

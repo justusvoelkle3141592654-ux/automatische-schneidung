@@ -27,6 +27,19 @@ void background(Gfx& g, int dim) {
     } else g.gradientV(0, 0, SCR_W, SCR_H, rgb(22, 30, 56), col::BG);
 }
 
+// Hintergrund ohne Abdunkelung (App "Hintergrundbild"); "Aus" zeigt das Katzenbild
+void wallpaperFull(Gfx& g) {
+    if (perso::wall == perso::W_GRADIENT) {
+        int keep = perso::wallDim;
+        perso::wallDim = 0;
+        background(g, 0);
+        perso::wallDim = keep;
+        return;
+    }
+    const uint16_t* c = perso::wall == perso::W_CUSTOM ? store::wallpaper(isPortrait()) : nullptr;
+    g.wallpaper(c ? c : (isPortrait() ? WALL_PORT : WALL_LAND), 0);
+}
+
 void shadowText(Gfx& g, int x, int y, const char* s, const Font& f, uint16_t c, Align al) {
     g.text(x + 1, y + 1, s, f, rgb(0, 0, 0), al);
     g.text(x, y, s, f, c, al);

@@ -133,13 +133,22 @@ bool deletePhoto(int i) {
     return true;
 }
 
+const char* lastErr = "";
+const char* lastError() { return lastErr; }
+
 bool wallFromPhoto(int i) {
     size_t len;
     const uint8_t* src = photo(i, len);
-    if (!src) return false;
-    const int ROWS = 48;
-    uint16_t* buf = (uint16_t*)malloc(ROWS * 320 * 2);
-    if (!buf) return false;
+    if (!src) { lastErr = "Foto fehlt"; return false; }
+    // Puffer so gross wie moeglich, notfalls in vielen kleinen Durchgaengen
+    static const int TRY[] = {48, 32, 16, 8};
+    int ROWS = 0;
+    uint16_t* buf = nullptr;
+    for (int t : TRY) {
+        buf = (uint16_t*)malloc((size_t)t * 320 * 2);
+        if (buf) { ROWS = t; break; }
+    }
+    if (!buf) { lastErr = "zu wenig Speicher"; return false; }
     isBusy = true;
     bool ok = true;
     for (int portrait = 0; portrait < 2 && ok; portrait++) {
@@ -147,16 +156,17 @@ bool wallFromPhoto(int i) {
         size_t base = OFF_WALL + portrait * WALL_SLOT;
         plat::flashErase(base, WALL_SLOT);
         int nParts = (th + ROWS - 1) / ROWS;
-        uint16_t* parts[8] = {nullptr};
+        uint16_t* parts[40] = {nullptr};
         for (int p = 0; p < nParts && ok; p++) {
             for (int k = 0; k < nParts; k++) parts[k] = (k == p) ? buf : nullptr;
-            memset(buf, 0, ROWS * tw * 2);
+            memset(buf, 0, (size_t)ROWS * tw * 2);
             ok = jpegDecodeParts(src, len, parts, ROWS, tw, th);
             int rows = (p + 1) * ROWS > th ? th - p * ROWS : ROWS;
             if (ok) plat::flashWrite(base + (size_t)p * ROWS * tw * 2, buf, (size_t)rows * tw * 2);
         }
     }
     free(buf);
+    if (!ok) lastErr = "Foto nicht lesbar";
     writeHead(0, ok ? 1 : 0, -1, 0);
     writeHead(1, ok ? 1 : 0, -1, 0);
     isBusy = false;

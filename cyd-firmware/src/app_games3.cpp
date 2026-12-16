@@ -200,37 +200,65 @@ class Sudoku : public GameBase {
                 if (b[(br + y) * 9 + bc + x] == d) return false;
         return true;
     }
-    bool fill(int i) {
-        if (i == 81) return true;
-        int ds[9];
-        for (int k = 0; k < 9; k++) ds[k] = k + 1;
-        for (int k = 8; k > 0; k--) { int j = rnd(k + 1); int t = ds[k]; ds[k] = ds[j]; ds[j] = t; }
-        for (int k = 0; k < 9; k++) {
-            if (!okPlace(sol, i, ds[k])) continue;
-            sol[i] = (uint8_t)ds[k];
-            if (fill(i + 1)) return true;
-            sol[i] = 0;
-        }
-        return false;
-    }
-    // Anzahl Loesungen (bis max) - fuer eindeutige Raetsel
-    int solveCount(uint8_t* b, int max) const {
-        int best = -1, bestN = 10;
+    // Iterativ (kein tiefer Rekursions-Stack - die Loop-Task auf dem ESP32 hat nur wenig Stack)
+    void fill() {
+        static uint8_t cand[81][9];
+        static uint8_t idx[81];
+        memset(sol, 0, sizeof sol);
         for (int i = 0; i < 81; i++) {
-            if (b[i]) continue;
-            int n = 0;
-            for (int d = 1; d <= 9; d++) if (okPlace(b, i, d)) n++;
-            if (n == 0) return 0;
-            if (n < bestN) { bestN = n; best = i; if (n == 1) break; }
+            for (int k = 0; k < 9; k++) cand[i][k] = (uint8_t)(k + 1);
+            for (int k = 8; k > 0; k--) { int j = rnd(k + 1); uint8_t t = cand[i][k]; cand[i][k] = cand[i][j]; cand[i][j] = t; }
+            idx[i] = 0;
         }
-        if (best < 0) return 1;
-        int total = 0;
-        for (int d = 1; d <= 9 && total < max; d++) {
-            if (!okPlace(b, best, d)) continue;
-            b[best] = (uint8_t)d;
-            total += solveCount(b, max - total);
-            b[best] = 0;
+        int i = 0;
+        while (i >= 0 && i < 81) {
+            sol[i] = 0;
+            bool placed = false;
+            while (idx[i] < 9) {
+                int d = cand[i][idx[i]++];
+                if (okPlace(sol, i, d)) { sol[i] = (uint8_t)d; placed = true; break; }
+            }
+            if (placed) i++;
+            else { idx[i] = 0; i--; }
         }
+    }
+    // Anzahl Loesungen (bis max) - fuer eindeutige Raetsel; iterative Tiefensuche mit MRV
+    int solveCount(uint8_t* b, int max) const {
+        static int16_t cell[81];
+        static uint8_t next[81];
+        int sp = 0, total = 0;
+        bool descend = true;
+        while (true) {
+            if (descend) {
+                int best = -1, bestN = 10;
+                bool dead = false;
+                for (int i = 0; i < 81; i++) {
+                    if (b[i]) continue;
+                    int n = 0;
+                    for (int d = 1; d <= 9; d++) if (okPlace(b, i, d)) n++;
+                    if (n == 0) { dead = true; break; }
+                    if (n < bestN) { bestN = n; best = i; if (n == 1) break; }
+                }
+                if (!dead && best < 0) {
+                    if (++total >= max) break;
+                } else if (!dead) {
+                    cell[sp] = (int16_t)best;
+                    next[sp] = 1;
+                    sp++;
+                }
+            }
+            // naechste Ziffer auf oberster Ebene versuchen
+            if (sp == 0) break;
+            int c = cell[sp - 1];
+            b[c] = 0;
+            int d = next[sp - 1];
+            while (d <= 9 && !okPlace(b, c, d)) d++;
+            if (d > 9) { sp--; descend = false; continue; }
+            b[c] = (uint8_t)d;
+            next[sp - 1] = (uint8_t)(d + 1);
+            descend = true;
+        }
+        for (int k = 0; k < sp; k++) b[cell[k]] = 0;
         return total;
     }
     bool conflict(int i) const {
@@ -300,8 +328,7 @@ protected:
     bool floatPause() override { return false; }
     bool playAnimated() override { return false; }
     void newGame() override {
-        memset(sol, 0, sizeof sol);
-        fill(0);
+        fill();
         memcpy(cur, sol, sizeof sol);
         const int giv[3] = {42, 33, 27};
         int ord[81];

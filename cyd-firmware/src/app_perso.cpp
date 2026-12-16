@@ -282,7 +282,7 @@ public:
                 int k = pillHit(e, y, 4);
                 if (k < 0) return;
                 if (k == perso::W_CUSTOM && !store::wallpaper(false)) {
-                    if (store::photoCount()) { core::go(apps::photos()); core::toast("Foto öffnen und „Als Hintergrund“ tippen", 3000); }
+                    if (store::photoCount()) { core::go(apps::photos()); core::toast("Foto antippen, dann „Als Hintergrund“", 3000); }
                     else core::toast("Erst ein Foto über die Begleit-App hochladen", 3000);
                     return;
                 }
@@ -292,7 +292,7 @@ public:
             case I_PHOTO:
                 if (store::photoCount()) {
                     core::go(apps::photos());
-                    core::toast("Foto öffnen und „Als Hintergrund“ tippen", 3000);
+                    core::toast("Foto antippen, dann „Als Hintergrund“", 3000);
                 } else {
                     std::string s = plat::wifiState() == plat::NET_CONNECTED ? "Begleit-App: http://" + plat::wifiIp() : std::string("Erst WLAN verbinden");
                     core::toast(s, 3500);

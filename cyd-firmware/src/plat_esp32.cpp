@@ -503,7 +503,7 @@ static void apiState() {
     size_t total = cal.size() + 2048;
     for (int i = 0; i < notes::count(); i++) total += notes::text(i).size() + 48;
     DynamicJsonDocument doc(total + 4096);
-    doc["version"] = "7.2";
+    doc["version"] = "7.3";
     doc["ssid"] = WiFi.SSID().c_str();
     doc["ip"] = WiFi.localIP().toString().c_str();
     doc["rssi"] = WiFi.RSSI();
@@ -565,7 +565,15 @@ static void apiSet() {
     if (server.hasArg("wallPhoto")) {  // Foto aus der Galerie als Hintergrund
         int i = server.arg("wallPhoto").toInt();
         if (store::wallFromPhoto(i)) { perso::setWallSrc(i); perso::setWall(perso::W_CUSTOM); }
-        else { cors(); server.send(400, "application/json", "{\"ok\":false}"); return; }
+        else {
+            cors();
+            server.send(400, "application/json", String("{\"ok\":false,\"err\":\"") + store::lastError() + "\"}");
+            return;
+        }
+    }
+    if (server.hasArg("wallSrc")) {  // Hintergrund wurde von der Begleit-App aus einem Foto hochgeladen
+        perso::setWallSrc(server.arg("wallSrc").toInt());
+        if (store::wallpaper(false)) perso::setWall(perso::W_CUSTOM);
     }
     if (server.hasArg("wall")) {
         int w = constrain(server.arg("wall").toInt(), 0, 3);
@@ -782,6 +790,8 @@ static void setupWeb() {
 }
 
 // ───────────────────────────────── Arduino-Einstieg
+// Mehr Stack fuer die Loop-Task (Standard 8 KB): JSON-Parser, JPEG-Decoder, Spiele-Loeser
+SET_LOOP_TASK_STACK_SIZE(16 * 1024);
 void setup() {
     plat::begin();
     core::setup();

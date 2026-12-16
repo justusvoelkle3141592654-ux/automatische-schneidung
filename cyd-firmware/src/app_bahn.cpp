@@ -105,6 +105,28 @@ class Bahn : public App {
         if (fav >= n) fav = 0;
     }
 
+    // Grosse Antworten Element fuer Element lesen: sucht "key":[ und ruft fn fuer jedes
+    // Element des Arrays auf. So braucht auch eine 130-KB-Antwort nur wenige KB Speicher.
+    // Rueckgabe: Anzahl gelesener Elemente, -1 = Liste nicht gefunden
+    template <class F>
+    static int eachElement(plat::Reader& r, const char* key, JsonDocument& filter, size_t docSize, F fn) {
+        std::string k = std::string("\"") + key + "\":[";
+        if (!r.find(k.c_str())) return -1;
+        DynamicJsonDocument doc(docSize);
+        int n = 0;
+        while (n < 500) {
+            doc.clear();
+            auto er = deserializeJson(doc, r, DeserializationOption::Filter(filter), DeserializationOption::NestingLimit(30));
+            if (er && er != DeserializationError::NoMemory) break;  // Ende der Liste oder kaputt
+            fn(doc.as<JsonObject>());
+            n++;
+            int c;
+            do { c = r.read(); } while (c == ' ' || c == '\n' || c == '\r' || c == '\t');
+            if (c != ',') break;
+        }
+        return n;
+    }
+
     // laeuft im Hintergrund: Name -> Haltestellen-ID (bester Treffer)
     static std::string resolve(const std::string& base, const std::string& name, std::string& e) {
         auto it = idCache.find(name);
@@ -113,17 +135,14 @@ class Bahn : public App {
         std::string url = base + "/XML_STOPFINDER_REQUEST?outputFormat=rapidJSON&type_sf=any&anyObjFilter_sf=2&name_sf=" +
                           urlEncode(name);
         int code = plat::httpGet(url, [&](plat::Reader& r, int) {
-            StaticJsonDocument<256> filter;
-            JsonObject f = filter["locations"].createNestedObject();
-            f["id"] = true; f["isBest"] = true; f["matchQuality"] = true;
-            DynamicJsonDocument doc(6144);
-            if (deserializeJson(doc, r, DeserializationOption::Filter(filter), DeserializationOption::NestingLimit(30))) return;
+            StaticJsonDocument<128> filter;
+            filter["id"] = true; filter["isBest"] = true; filter["matchQuality"] = true;
             int best = -1;
-            for (JsonObject o : doc["locations"].as<JsonArray>()) {
+            eachElement(r, "locations", filter, 512, [&](JsonObject o) {
                 int q = o["matchQuality"] | 0;
                 if (o["isBest"] | false) q += 100000;
                 if (q > best) { best = q; id = o["id"] | ""; }
-            }
+            });
         });
         if (id.empty()) e = code == 200 ? "Haltestelle „" + name + "“ nicht gefunden" : "Fahrplanauskunft nicht erreichbar";
         else idCache[name] = id;
@@ -154,7 +173,7 @@ class Bahn : public App {
                                          "&depType=stopEvents&limit=14&useAllStops=1&name_dm=" + urlEncode(ida);
                 code = plat::httpGet(url, [&](plat::Reader& r, int) {
                     StaticJsonDocument<1024> filter;
-                    JsonObject f = filter["stopEvents"].createNestedObject();
+                    JsonObject f = filter.to<JsonObject>();
                     f["departureTimePlanned"] = true; f["departureTimeEstimated"] = true; f["isCancelled"] = true;
                     f["location"]["properties"]["platform"] = true;
                     f["location"]["properties"]["platformName"] = true;
@@ -162,9 +181,7 @@ class Bahn : public App {
                     f["transportation"]["name"] = true;
                     f["transportation"]["destination"]["name"] = true;
                     f["transportation"]["product"]["class"] = true;
-                    DynamicJsonDocument doc(12288);
-                    if (deserializeJson(doc, r, DeserializationOption::Filter(filter), DeserializationOption::NestingLimit(30))) { e = "Antwort unlesbar"; return; }
-                    for (JsonObject o : doc["stopEvents"].as<JsonArray>()) {
+                    int n = eachElement(r, "stopEvents", filter, 2048, [&](JsonObject o) {
                         Dep d;
                         efaTime(o["departureTimePlanned"], o["departureTimeEstimated"], d.time, d.delay);
                         d.line = lineName(o["transportation"]);
@@ -173,8 +190,9 @@ class Bahn : public App {
                         if (d.platform.empty()) d.platform = o["location"]["properties"]["platform"] | "";
                         d.cancelled = o["isCancelled"] | false;
                         d.product = productOf(o["transportation"]["product"]["class"] | 0);
-                        dv.push_back(d);
-                    }
+                        if (!d.time.empty()) dv.push_back(d);
+                    });
+                    if (n < 0) e = "Keine Abfahrten gefunden";
                 });
             } else if (!ida.empty() && !idb.empty()) {
                 std::string url = base + "/XML_TRIP_REQUEST2?outputFormat=rapidJSON&type_origin=any&type_destination=any"
@@ -182,7 +200,7 @@ class Bahn : public App {
                                   urlEncode(ida) + "&name_destination=" + urlEncode(idb);
                 code = plat::httpGet(url, [&](plat::Reader& r, int) {
                     StaticJsonDocument<1024> filter;
-                    JsonObject f = filter["journeys"][0]["legs"].createNestedObject();
+                    JsonObject f = filter["legs"].createNestedObject();
                     f["origin"]["name"] = true; f["destination"]["name"] = true;
                     f["origin"]["departureTimePlanned"] = true; f["origin"]["departureTimeEstimated"] = true;
                     f["destination"]["arrivalTimePlanned"] = true; f["destination"]["arrivalTimeEstimated"] = true;
@@ -192,10 +210,7 @@ class Bahn : public App {
                     f["transportation"]["disassembledName"] = true; f["transportation"]["number"] = true;
                     f["transportation"]["name"] = true;
                     f["transportation"]["product"]["class"] = true;
-                    DynamicJsonDocument doc(16384);
-                    auto er = deserializeJson(doc, r, DeserializationOption::Filter(filter), DeserializationOption::NestingLimit(30));
-                    if (er) { e = std::string("Antwort unlesbar (") + er.c_str() + ")"; return; }
-                    for (JsonObject jo : doc["journeys"].as<JsonArray>()) {
+                    int n = eachElement(r, "journeys", filter, 8192, [&](JsonObject jo) {
                         Journey j;
                         for (JsonObject o : jo["legs"].as<JsonArray>()) {
                             Leg l;
@@ -214,7 +229,8 @@ class Bahn : public App {
                             j.legs.push_back(l);
                         }
                         if (!j.legs.empty()) jv.push_back(j);
-                    }
+                    });
+                    if (n < 0) e = "Keine Verbindung gefunden";
                 });
             }
             if (e.empty() && code != 200) e = "Fahrplanauskunft nicht erreichbar";
@@ -253,7 +269,7 @@ class Bahn : public App {
 
     void delayText(Gfx& g, int x, int y, int d, Align al) {
         if (d < 0) return;
-        char b[8];
+        char b[16];
         snprintf(b, sizeof b, "+%d", d);
         g.text(x, y, b, F_SMALL, d >= 5 ? col::BAD : (d > 0 ? col::WARN : col::GOOD), al);
     }

@@ -17,6 +17,7 @@ App* notes();
 App* clock();
 App* calc();
 App* photos();
+App* wallview();
 App* videos();
 App* snake();
 App* maze();
