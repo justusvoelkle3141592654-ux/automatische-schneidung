@@ -3,7 +3,28 @@
 #include <math.h>
 #include <stdio.h>
 
+#include "wallpaper.h"
+
 namespace ui {
+bool wallOn = true;
+
+void background(Gfx& g, int dim) {
+    if (wallOn) g.wallpaper(isPortrait() ? WALL_PORT : WALL_LAND, dim);
+    else g.gradientV(0, 0, SCR_W, SCR_H, rgb(22, 30, 56), col::BG);
+}
+
+void shadowText(Gfx& g, int x, int y, const char* s, const Font& f, uint16_t c, Align al) {
+    g.text(x + 1, y + 1, s, f, rgb(0, 0, 0), al);
+    g.text(x, y, s, f, c, al);
+}
+
+void glass(Gfx& g, int x, int y, int w, int h, int r, uint8_t a) {
+    if (!g.visible(x, y, w, h)) return;
+    g.fillRoundRectA(x, y, w, h, r, rgb(16, 22, 40), a);
+    g.alpha = 40;
+    g.roundRect(x, y, w, h, r, rgb(255, 255, 255));
+    g.alpha = 255;
+}
 
 std::string clockStr() {
     if (!plat::timeValid()) return "--:--";
@@ -37,16 +58,16 @@ void statusIcons(Gfx& g, int rightX, int y) {
 
 void header(Gfx& g, const char* title, bool back, uint16_t accent) {
     if (!g.visible(0, 0, SCR_W, HEADER_H)) return;
-    g.fillRect(0, 0, SCR_W, HEADER_H, col::BG2);
-    g.hline(0, HEADER_H - 1, SCR_W, col::LINE);
+    g.fillRectA(0, 0, SCR_W, HEADER_H, rgb(8, 11, 22), 170);
+    g.fillRectA(0, HEADER_H - 1, SCR_W, 1, rgb(255, 255, 255), 30);
     int tx = 12;
     if (back) {
-        g.fillCircle(18, 18, 13, col::CARD2);
+        g.fillCircleA(18, 18, 13, rgb(255, 255, 255), 34);
         g.line(21, 11, 14, 18, 2.4f, col::TEXT);
         g.line(14, 18, 21, 25, 2.4f, col::TEXT);
         tx = 40;
     }
-    g.textFit(tx, 9, title, 200, F_MED, col::TEXT);
+    g.textFit(tx, 9, title, SCR_W - tx - 96, F_MED, col::TEXT);
     statusIcons(g, SCR_W - 10, 10);
     (void)accent;
 }
@@ -55,7 +76,10 @@ bool backHit(const TouchEv& e) {
     return e.type == TouchEv::TAP && e.x < 44 && e.y < HEADER_H + 4;
 }
 
-void card(Gfx& g, int x, int y, int w, int h, uint16_t c, int r) { g.fillRoundRect(x, y, w, h, r, c); }
+void card(Gfx& g, int x, int y, int w, int h, uint16_t c, int r) {
+    if (c == col::CARD) glass(g, x, y, w, h, r, 205);  // Standardkarte = Glas
+    else g.fillRoundRect(x, y, w, h, r, c);
+}
 
 void button(Gfx& g, int x, int y, int w, int h, const char* label, uint16_t bg, uint16_t fg, const Font& f) {
     if (!g.visible(x, y, w, h)) return;
@@ -407,31 +431,40 @@ int splitRow(const char* row, std::string* out) {
 int buildKeys(const Keyboard& kb, Key* keys) {
     const char** rows = kb.mode == 2 ? ROWS_NUM : (kb.mode == 1 || kb.shiftOnce ? ROWS_UP : ROWS_LO);
     int n = 0;
-    const int kh = 29, gap = 3;
+    const int kh = 29, gap = SCR_W < 300 ? 2 : 3;
+    int kw = (SCR_W - 4 - 10 * gap) / 11;
+    if (kw > 26) kw = 26;
+    int total = 11 * (kw + gap) - gap;
+    int x0 = (SCR_W - total) / 2;
+    int sp = kw + 14;  // Breite Umschalt/Loeschen
     int y = kb.y + 4;
     for (int r = 0; r < 3; r++) {
         std::string lab[12];
         int cnt = splitRow(rows[r], lab);
-        int kw = 26;
-        int total = 11 * (kw + gap) - gap;
-        int x0 = (SCR_W - total) / 2;
         if (r == 2) {
-            keys[n++] = {x0, y, 40, kh, kb.mode == 2 ? "abc" : "⇧", 100};
-            int xs = x0 + 40 + gap + 2;
+            keys[n++] = {x0, y, sp, kh, kb.mode == 2 ? "abc" : "⇧", 100};
+            int inner = total - 2 * sp - 2 * gap;
+            int xs = x0 + sp + gap + (inner - (cnt * (kw + gap) - gap)) / 2;
             for (int i = 0; i < cnt; i++) keys[n++] = {xs + i * (kw + gap), y, kw, kh, lab[i], Keyboard::K_TEXT};
-            keys[n++] = {x0 + total - 40, y, 40, kh, "⌫", Keyboard::K_BACKSPACE};
+            keys[n++] = {x0 + total - sp, y, sp, kh, "⌫", Keyboard::K_BACKSPACE};
         } else {
-            for (int i = 0; i < cnt; i++) keys[n++] = {x0 + i * (kw + gap), y, kw, kh, lab[i], Keyboard::K_TEXT};
+            int xs = x0 + (total - (cnt * (kw + gap) - gap)) / 2;
+            for (int i = 0; i < cnt; i++) keys[n++] = {xs + i * (kw + gap), y, kw, kh, lab[i], Keyboard::K_TEXT};
         }
         y += kh + gap;
     }
-    int total = 11 * 29 - 3, x0 = (SCR_W - total) / 2;
-    keys[n++] = {x0, y, 44, kh, kb.mode == 2 ? "abc" : "123", 101};
-    keys[n++] = {x0 + 47, y, 26, kh, ",", Keyboard::K_TEXT};
-    keys[n++] = {x0 + 76, y, 132, kh, " ", Keyboard::K_TEXT};
-    keys[n++] = {x0 + 211, y, 26, kh, ".", Keyboard::K_TEXT};
-    keys[n++] = {x0 + 240, y, 44, kh, "↵", Keyboard::K_ENTER};
-    keys[n++] = {x0 + total - 27 + 4, y, 23, kh, "▾", Keyboard::K_HIDE};
+    // untere Reihe proportional: 123 , Leertaste . Enter Einklappen
+    const int W[6] = {44, 26, 132, 26, 44, 23};
+    int sum = 0;
+    for (int i = 0; i < 6; i++) sum += W[i];
+    int avail = total - 5 * gap, x = x0;
+    const char* L[6] = {kb.mode == 2 ? "abc" : "123", ",", " ", ".", "↵", "▾"};
+    const int C[6] = {101, Keyboard::K_TEXT, Keyboard::K_TEXT, Keyboard::K_TEXT, Keyboard::K_ENTER, Keyboard::K_HIDE};
+    for (int i = 0; i < 6; i++) {
+        int w = i == 5 ? x0 + total - x : W[i] * avail / sum;
+        keys[n++] = {x, y, w, kh, L[i], C[i]};
+        x += w + gap;
+    }
     return n;
 }
 }  // namespace

@@ -1,0 +1,54 @@
+rot 1
+frames 5
+tap 40 130
+frames 30
+shot p_news
+tap 120 140
+frames 20
+shot p_article
+tap 18 18
+tap 18 18
+frames 5
+tap 120 130
+frames 20
+shot p_weather
+tap 120 52
+frames 5
+shot p_weather2
+tap 200 52
+frames 5
+shot p_weather3
+tap 18 18
+frames 5
+tap 40 196
+frames 10
+tap 200 290
+frames 10
+type Hallo Welt
+frames 3
+shot p_notes
+tap 18 18
+tap 18 18
+frames 5
+tap 200 130
+frames 10
+tap 120 56
+frames 3
+shot p_clock
+tap 18 18
+frames 5
+tap 40 262
+frames 10
+shot p_calc
+tap 18 18
+frames 5
+tap 120 262
+frames 10
+shot p_photos
+tap 18 18
+frames 5
+drag 200 200 30 200 8
+frames 10
+tap 40 262
+frames 10
+shot p_settings

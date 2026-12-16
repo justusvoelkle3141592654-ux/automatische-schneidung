@@ -9,11 +9,11 @@
 #include <string.h>
 #include <stdlib.h>
 
-uint16_t g_fb[SCR_W * SCR_H];
+uint16_t g_fb[320 * 240];
 bool g_touchDown = false;
 int g_touchX = 0, g_touchY = 0;
 static uint32_t g_ms = 1000;
-static uint16_t bands[2][SCR_W * BAND_H];
+static uint16_t bands[2][BAND_PIXELS];
 static int bandIdx = 0;
 static std::map<std::string, std::string> kv = {{"tcal", "1"}};
 std::string g_fixtureDir = "host/fixtures";
@@ -29,12 +29,15 @@ uint32_t largestBlock() { return 110000; }
 void frameBegin() {}
 uint16_t* bandBuffer() { bandIdx ^= 1; return bands[bandIdx]; }
 void pushBand(int y, uint16_t* b) {
-    for (int i = 0; i < SCR_W * BAND_H; i++) {
+    for (int i = 0; i < BAND_PIXELS; i++) {
         uint16_t v = b[i];
         g_fb[y * SCR_W + i] = (uint16_t)((v >> 8) | (v << 8));
     }
 }
 void frameEnd() {}
+static int curRot = 0;
+void setRotation(int r) { curRot = r; setScreenPortrait(r != 0); }
+int rotation() { return curRot; }
 void pushRect(int x, int y, int w, int h, const uint16_t* px) {
     for (int j = 0; j < h; j++)
         for (int i = 0; i < w; i++)

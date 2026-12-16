@@ -16,12 +16,31 @@ static uint32_t toastUntil = 0;
 
 static const uint32_t FRAME_MS = 1000 / 24;  // 41 ms
 
+static int rotPref = 0;
+static int saver = 0;  // Minuten bis zur Nachtuhr (0 = aus)
+void setSaverMinutes(int m) { saver = m; plat::putInt("saver", m); }
+int saverMinutes() { return saver; }
+static uint32_t lastInput = 0;
+
+static void applyRotation() {
+    int want = (cur && cur->portraitOK()) ? rotPref : 0;
+    if (want != plat::rotation()) plat::setRotation(want);
+}
 void go(App* a) {
     if (cur) cur->leave();
     cur = a;
+    applyRotation();
     if (cur) cur->enter();
     dirty = true;
 }
+void setRotationPref(int r) {
+    rotPref = r;
+    plat::putInt("rot", r);
+    if (cur) { applyRotation(); cur->enter(); }
+    dirty = true;
+}
+int rotationPref() { return rotPref; }
+uint32_t idleMs() { return now - lastInput; }
 void home() { go(apps::home()); }
 App* current() { return cur; }
 void invalidate() { dirty = true; }
@@ -52,6 +71,7 @@ static int lastX = 0, lastY = 0, missCount = 0;
 
 static void dispatch(TouchEv::Type t) {
     ev.type = t;
+    lastInput = now;
     if (apps::alarmOverlayTouch(ev)) { dirty = true; return; }
     if (cur) cur->onTouch(ev);
 }
@@ -93,7 +113,9 @@ static void render() {
         if (!overlay && cur && cur->keepBand(b * BAND_H)) continue;
         uint16_t* buf = plat::bandBuffer();
         g.beginBand(buf, b * BAND_H);
-        g.fill(col::BG);
+        int dim = cur ? cur->bgDim() : 2;
+        if (dim < 0) g.fill(col::BG);
+        else ui::background(g, dim);
         if (cur) cur->draw(g);
         g.resetClip();
         drawOverlays(g);
@@ -104,6 +126,10 @@ static void render() {
 
 void setup() {
     now = plat::millis();
+    lastInput = now;
+    rotPref = plat::getInt("rot", 0);
+    saver = plat::getInt("saver", 0);
+    ui::wallOn = plat::getInt("wall", 1) != 0;
     apps::init();
     go(plat::getInt("tcal", 0) ? apps::home() : apps::calibration());
 }
@@ -114,6 +140,9 @@ void frame() {
     plat::serviceNetwork();
     pollTouch();
     apps::globalTick();
+    // Nachtuhr nach laengerer Pause
+    if (saver > 0 && cur && cur->allowSaver() && !apps::alarmActive() && now - lastInput > (uint32_t)saver * 60000u)
+        apps::startNightClock();
     if (cur) cur->tick();
     bool anim = cur && cur->animated();
     if (now < toastUntil + FRAME_MS) anim = true;

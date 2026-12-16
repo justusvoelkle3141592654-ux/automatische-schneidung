@@ -150,6 +150,7 @@ class Weather : public App {
 
 public:
     const char* name() override { return "Wetter"; }
+    bool portraitOK() override { return true; }
     void enter() override {
         takeIncoming();
         if (!data.ok || core::now - data.at > 15 * 60000) startFetch();
@@ -164,7 +165,33 @@ public:
         g.text(x, y + 14, val, F_BODYB, col::TEXT);
     }
 
+    void drawNowPortrait(Gfx& g) {
+        const WData& w = data;
+        ui::weatherIcon(g, w.code, w.day, 62, 120, 76, core::now);
+        char b[32];
+        snprintf(b, sizeof b, "%.0f°", w.temp);
+        if (!strcmp(b, "-0°")) strcpy(b, "0°");
+        ui::shadowText(g, 114, 86, b, F_HUGE, col::TEXT);
+        g.textFit(16, 170, ui::weatherText(w.code), SCR_W - 80, F_MED, col::TEXT);
+        snprintf(b, sizeof b, "Gefühlt %.0f°", w.feels);
+        g.text(16, 192, b, F_BODY, col::MUTE);
+        std::string sun = "Sonne " + w.sunrise + " – " + w.sunset;
+        g.text(16, 212, sun, F_SMALL, col::DIM);
+        thermometer(g, 200, 150, 84, w.temp);
+        ui::card(g, 10, 244, SCR_W - 20, 70, col::CARD, 10);
+        snprintf(b, sizeof b, "%d %%", w.hum);
+        detail(g, 24, 250, "Feuchte", b);
+        const char* dirs[8] = {"N", "NO", "O", "SO", "S", "SW", "W", "NW"};
+        snprintf(b, sizeof b, "%.0f km/h %s", w.wind, dirs[((w.windDir + 22) / 45) % 8]);
+        detail(g, 120, 250, "Wind", b);
+        snprintf(b, sizeof b, "%.1f mm", w.precip);
+        detail(g, 24, 282, "Regen", b);
+        snprintf(b, sizeof b, "%.0f hPa", w.pressure);
+        detail(g, 120, 282, "Luftdruck", b);
+    }
+
     void drawNow(Gfx& g) {
+        if (isPortrait()) { drawNowPortrait(g); return; }
         const WData& w = data;
         ui::weatherIcon(g, w.code, w.day, 62, 112, 84, core::now);
         char b[32];
@@ -193,7 +220,9 @@ public:
     void drawHours(Gfx& g) {
         const WData& w = data;
         if (w.nH < 2) return;
-        int x0 = 30, x1 = SCR_W - 14, y0 = 118, y1 = 182;
+        bool P = isPortrait();
+        int x0 = 30, x1 = SCR_W - 14, y0 = P ? 140 : 118, y1 = P ? 232 : 182;
+        int rainBase = P ? 284 : 218, iconY = P ? 100 : 84, hourY = P ? 290 : 222;
         float mn = 1e9, mx = -1e9;
         for (int i = 0; i < w.nH; i++) { mn = fminf(mn, w.hT[i]); mx = fmaxf(mx, w.hT[i]); }
         if (mx - mn < 4) { float m = (mx + mn) / 2; mn = m - 2; mx = m + 2; }
@@ -202,9 +231,9 @@ public:
         // Regenbalken
         for (int i = 0; i < w.nH; i++) {
             int bh = w.hP[i] * 40 / 100;
-            if (bh > 0) g.fillRect((int)X(i) - 3, 218 - bh, 6, bh, rgb(40, 90, 170));
+            if (bh > 0) g.fillRect((int)X(i) - 2, rainBase - bh, 4, bh, rgb(40, 90, 170));
         }
-        g.text(4, 204, "Regen", F_SMALL, rgb(90, 150, 230));
+        g.text(4, rainBase - 14, "Regen", F_SMALL, rgb(90, 150, 230));
         // Gitter
         for (int k = 0; k <= 2; k++) {
             float t = mn + (mx - mn) * k / 2;
@@ -222,12 +251,12 @@ public:
         for (int i = 0; i + 1 < w.nH; i++) g.line(X(i), Y(w.hT[i]), X(i + 1), Y(w.hT[i + 1]), 2.5f, col::ACCENT);
         // Symbole und Uhrzeiten alle 4 Stunden
         for (int i = 0; i < w.nH; i += 4) {
-            ui::weatherIcon(g, w.hC[i], w.hHour[i] >= 7 && w.hHour[i] <= 17, X(i), 84, 22, core::now);
+            ui::weatherIcon(g, w.hC[i], w.hHour[i] >= 7 && w.hHour[i] <= 17, X(i), (float)iconY, 22, core::now);
             char b[8];
             snprintf(b, sizeof b, "%d°", (int)lroundf(w.hT[i]));
             g.text((int)X(i), (int)Y(w.hT[i]) - 18, b, F_SMALL, col::TEXT, AL_CENTER);
             snprintf(b, sizeof b, "%02d", w.hHour[i]);
-            g.text((int)X(i), 222, b, F_SMALL, col::MUTE, AL_CENTER);
+            g.text((int)X(i), hourY, b, F_SMALL, col::MUTE, AL_CENTER);
         }
     }
 
@@ -237,20 +266,21 @@ public:
         for (int i = 0; i < w.nD; i++) { mn = fminf(mn, w.dMin[i]); mx = fmaxf(mx, w.dMax[i]); }
         if (mx - mn < 1) mx = mn + 1;
         for (int i = 0; i < w.nD; i++) {
-            int y = 74 + i * 23;
+            bool P = isPortrait();
+            int y = P ? 80 + i * 33 : 74 + i * 23;
             if (!g.visible(0, y, SCR_W, 23)) continue;
             g.text(14, y + 3, i == 0 ? "Heute" : WDN[w.dWday[i]], F_BODYB, col::TEXT);
             ui::weatherIcon(g, w.dCode[i], true, 76, y + 11, 22, core::now);
             char b[12];
-            if (w.dRain[i] >= 20) {
+            if (w.dRain[i] >= 20 && !P) {
                 snprintf(b, sizeof b, "%d%%", w.dRain[i]);
                 g.text(100, y + 4, b, F_SMALL, rgb(100, 170, 255));
             }
             snprintf(b, sizeof b, "%.0f°", w.dMin[i]);
-            g.text(160, y + 3, b, F_BODY, col::MUTE, AL_RIGHT);
+            g.text(P ? 114 : 160, y + 3, b, F_BODY, col::MUTE, AL_RIGHT);
             snprintf(b, sizeof b, "%.0f°", w.dMax[i]);
             g.text(SCR_W - 14, y + 3, b, F_BODYB, col::TEXT, AL_RIGHT);
-            int bx = 168, bw = SCR_W - 52 - bx;
+            int bx = P ? 120 : 168, bw = SCR_W - 52 - bx;
             int a = bx + (int)(bw * (w.dMin[i] - mn) / (mx - mn));
             int e = bx + (int)(bw * (w.dMax[i] - mn) / (mx - mn));
             g.fillRoundRect(bx, y + 9, bw, 5, 2, col::CARD2);
@@ -265,7 +295,8 @@ public:
         std::string t = "Wetter · " + city();
         ui::header(g, t.c_str());
         const char* tabs[3] = {"Jetzt", "24 Stunden", "7 Tage"};
-        for (int i = 0; i < 3; i++) ui::pill(g, 14 + i * 100, 42, 92, 22, tabs[i], tab == i);
+        int tw = (SCR_W - 44) / 3;
+        for (int i = 0; i < 3; i++) ui::pill(g, 14 + i * (tw + 8), 42, tw, 22, tabs[i], tab == i);
         if (!data.ok) {
             if (state == 1) {
                 ui::spinner(g, SCR_W / 2, 140, 14, col::ACCENT);
@@ -286,7 +317,7 @@ public:
         if (ui::backHit(e)) { core::home(); return; }
         if (e.type != TouchEv::TAP) return;
         if (e.y >= 38 && e.y < 68) {
-            int t = (e.x - 14) / 100;
+            int t = (e.x - 14) / ((SCR_W - 44) / 3 + 8);
             if (t >= 0 && t < 3) tab = t;
         } else if (!data.ok && state != 1) {
             startFetch();

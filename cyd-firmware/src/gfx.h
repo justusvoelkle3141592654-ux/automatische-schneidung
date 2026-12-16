@@ -14,10 +14,17 @@
 #define PROGMEM
 #endif
 
-#define SCR_W 320
-#define SCR_H 240
-#define BAND_H 30
-#define BAND_COUNT (SCR_H / BAND_H)
+// Bildschirmgroesse haengt von der Ausrichtung ab (quer 320x240, hoch 240x320).
+// Ein Streifen hat immer 9600 Pixel: quer 320x30, hoch 240x40.
+extern int g_scrW, g_scrH, g_bandH;
+#define SCR_W g_scrW
+#define SCR_H g_scrH
+#define BAND_H g_bandH
+#define BAND_COUNT 8
+#define BAND_PIXELS 9600
+#define SCR_MAX 320
+void setScreenPortrait(bool portrait);
+inline bool isPortrait() { return g_scrW < g_scrH; }
 
 struct Glyph {
     uint16_t cp;
@@ -50,6 +57,7 @@ public:
     uint16_t* buf = nullptr;  // SCR_W * BAND_H Pixel, Byte-vertauscht (fuer SPI)
     int bandY = 0;            // erste Bildschirmzeile dieses Bands
     int cx0 = 0, cy0 = 0, cx1 = SCR_W, cy1 = SCR_H;  // Clip (exklusiv)
+    uint8_t alpha = 255;      // Deckkraft fuer gefuellte Formen (Glas-Effekt)
 
     void beginBand(uint16_t* b, int y);
     void setClip(int x, int y, int w, int h);
@@ -67,6 +75,14 @@ public:
     void gradientV(int x, int y, int w, int h, uint16_t top, uint16_t bottom);
     void gradientH(int x, int y, int w, int h, uint16_t left, uint16_t right);
     void fillRoundRect(int x, int y, int w, int h, int r, uint16_t c);
+    void fillRoundRectA(int x, int y, int w, int h, int r, uint16_t c, uint8_t a) {
+        alpha = a; fillRoundRect(x, y, w, h, r, c); alpha = 255;
+    }
+    void fillCircleA(float cx, float cy, float r, uint16_t c, uint8_t a) {
+        alpha = a; fillCircle(cx, cy, r, c); alpha = 255;
+    }
+    // Vollbild-Hintergrundbild (SCR_W x SCR_H, native RGB565); dim: 0 voll, 1 halb, 2 viertel
+    void wallpaper(const uint16_t* img, int dim = 0);
     void roundRect(int x, int y, int w, int h, int r, uint16_t c, int t = 1);
     void gradRoundRect(int x, int y, int w, int h, int r, uint16_t top, uint16_t bottom);
     void fillCircle(float cx, float cy, float r, uint16_t c);

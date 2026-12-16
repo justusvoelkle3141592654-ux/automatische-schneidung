@@ -15,9 +15,10 @@ namespace {
 const int MAX_ART = 30;
 const int TH_W = 84, TH_H = 48;     // Vorschaubild
 const int BIG_W = 240, BIG_H = 135;  // Bild in der Detailansicht
+const int BP = 5, BPR = BIG_H / BP;   // in 5 Bloecken zu 27 Zeilen (kein grosser Speicherblock noetig)
 const int MAX_THUMBS = 8;
-const int ITEM_H = 66;
-const int LIST_TOP = 70;
+inline int itemH() { return isPortrait() ? 76 : 66; }
+inline int listTop() { return isPortrait() ? 98 : 70; }
 
 const char* TABS[6] = {"Top", "Inland", "Ausland", "Wirtschaft", "Sport", "Wissen"};
 const char* TAB_URL[6] = {
@@ -32,6 +33,7 @@ const char* TAB_URL[6] = {
 struct Article {
     std::string title, topline, teaser, date, img, details;
     std::vector<std::string> titleLines;
+    int wrapW = 0;
     uint16_t* thumb = nullptr;
     uint8_t thumbState = 0;  // 0 offen, 1 laedt, 2 ok, 3 fehlgeschlagen
     uint32_t thumbUsed = 0;
@@ -58,6 +60,31 @@ uint16_t* loadImage(const std::string& url, int w, int h) {
     return px;
 }
 
+// Grosses Bild blockweise dekodieren (parts[BP] werden hier angelegt)
+bool loadImageParts(const std::string& url, uint16_t** parts) {
+    if (url.empty()) return false;
+    for (int k = 0; k < BP; k++) {
+        parts[k] = (uint16_t*)malloc(BIG_W * BPR * 2);
+        if (!parts[k]) { for (int j = 0; j < k; j++) { free(parts[j]); parts[j] = nullptr; } return false; }
+    }
+    for (int attempt = 0; attempt < 2; attempt++) {
+        std::string u = url;
+        if (attempt == 1) {
+            char q[64];
+            snprintf(q, sizeof q, "&w=%d&h=%d&fit=cover&output=jpg&q=80", BIG_W, BIG_H);
+            u = "https://wsrv.nl/?url=" + urlEncode(url) + q;
+        }
+        uint8_t* data = nullptr;
+        size_t len = 0;
+        int code = plat::httpGetBuffer(u, &data, &len, 60000);
+        bool ok = code == 200 && data && jpegDecodeParts(data, len, parts, BPR, BIG_W, BIG_H);
+        free(data);
+        if (ok) return true;
+    }
+    for (int k = 0; k < BP; k++) { free(parts[k]); parts[k] = nullptr; }
+    return false;
+}
+
 class News : public App {
     std::vector<Article> arts;
     int tab = 0;
@@ -78,11 +105,13 @@ class News : public App {
     volatile int bodyState = 0;
     std::string incomingBody;
     volatile bool bodyReady = false;
-    uint16_t* bigImg = nullptr;
+    uint16_t* big[BP] = {nullptr, nullptr, nullptr, nullptr, nullptr};
+    void freeBig() { for (int k = 0; k < BP; k++) { free(big[k]); big[k] = nullptr; } }
     volatile int bigState = 0;
 
 public:
     const char* name() override { return "Nachrichten"; }
+    bool portraitOK() override { return true; }
 
     void enter() override {
         releasePending = false;
@@ -101,7 +130,7 @@ public:
         releasePending = false;
         plat::lock();
         for (auto& a : arts) { free(a.thumb); a.thumb = nullptr; a.thumbState = 0; }
-        free(bigImg); bigImg = nullptr; bigState = 0;
+        freeBig(); bigState = 0;
         plat::unlock();
     }
 
@@ -141,12 +170,11 @@ public:
                 a.teaser = cleanHtml(doc["firstSentence"] | "");
                 a.date = doc["date"] | "";
                 a.details = doc["details"] | "";
-                const char* img = doc["teaserImage"]["imageVariants"]["16x9-384"] | (const char*)nullptr;
-                if (!img) img = doc["teaserImage"]["imageVariants"]["16x9-256"] | "";
+                const char* img = doc["teaserImage"]["imageVariants"]["16x9-256"] | (const char*)nullptr;
+                if (!img) img = doc["teaserImage"]["imageVariants"]["16x9-384"] | "";
                 a.img = img;
                 if (!a.title.empty()) {
-                    a.titleLines = wrapLines(a.title.c_str(), SCR_W - TH_W - 34, F_BODYB, 3);
-                    if (a.titleLines.size() > 2) { a.titleLines.resize(2); a.titleLines[1] += " …"; }
+                    a.wrapW = 0;  // Zeilenumbruch erfolgt beim Zeichnen
                     out.push_back(a);
                 }
                 int c = r.skipUntil(",]");
@@ -189,10 +217,11 @@ public:
         incomingBody = text;
         bodyReady = true;
         plat::unlock();
-        uint16_t* px = loadImage(img, BIG_W, BIG_H);
+        uint16_t* parts[BP] = {nullptr, nullptr, nullptr, nullptr, nullptr};
+        bool ok = loadImageParts(img, parts);
         plat::lock();
-        bigImg = px;
-        bigState = px ? 2 : 3;
+        for (int k = 0; k < BP; k++) big[k] = parts[k];
+        bigState = ok ? 2 : 3;
         plat::unlock();
         core::invalidate();
     }
@@ -202,7 +231,7 @@ public:
         sel = i;
         view = 1;
         dsc.reset();
-        free(bigImg); bigImg = nullptr; bigState = 1;
+        freeBig(); bigState = 1;
         body.clear();
         Article& a = arts[i];
         dTitle = wrapLines(a.title.c_str(), SCR_W - 28, F_TITLE, 4);
@@ -259,7 +288,7 @@ public:
     }
 
     void loadNextThumb() {
-        int first = ((int)sc.offset) / ITEM_H;
+        int first = ((int)sc.offset) / itemH();
         int n = (int)arts.size();
         for (int i = first; i < first + 5 && i < n; i++) {
             Article& a = arts[i];
@@ -291,18 +320,30 @@ public:
     }
 
     // ── Zeichnen
+    void tabRect(int i, int& x, int& y, int& w) {
+        if (isPortrait()) {  // zwei Reihen zu je 3
+            w = (SCR_W - 24) / 3;
+            x = 8 + (i % 3) * (w + 4);
+            y = 42 + (i / 3) * 27;
+            return;
+        }
+        x = 8;
+        for (int k = 0; k < i; k++) x += textWidth(TABS[k], F_SMALL) + 16;
+        w = textWidth(TABS[i], F_SMALL) + 12;
+        y = 42;
+    }
+
     void drawList(Gfx& g) {
         ui::header(g, "Nachrichten");
         // Rubriken
-        if (g.visible(0, 36, SCR_W, 32)) {
-            int x = 8;
+        if (g.visible(0, 36, SCR_W, listTop() - 36)) {
             for (int i = 0; i < 6; i++) {
-                int w = textWidth(TABS[i], F_SMALL) + 12;
-                ui::pill(g, x, 42, w, 22, TABS[i], tab == i);
-                x += w + 4;
+                int x, y, w;
+                tabRect(i, x, y, w);
+                ui::pill(g, x, y, w, 22, TABS[i], tab == i);
             }
         }
-        g.setClip(0, LIST_TOP, SCR_W, SCR_H - LIST_TOP);
+        g.setClip(0, listTop(), SCR_W, SCR_H - listTop());
         if (state == 1 && arts.empty()) {
             ui::spinner(g, SCR_W / 2, 140, 14, col::ACCENT);
             g.text(SCR_W / 2, 166, "Lade Nachrichten ...", F_BODY, col::MUTE, AL_CENTER);
@@ -312,16 +353,20 @@ public:
             else
                 ui::emptyState(g, "Laden fehlgeschlagen", "Tippe hier, um es noch einmal zu versuchen.", 110);
         }
-        int y = LIST_TOP - (int)sc.offset;
-        for (size_t i = 0; i < arts.size(); i++, y += ITEM_H) {
-            if (!g.visible(0, y, SCR_W, ITEM_H)) continue;
+        int y = listTop() - (int)sc.offset;
+        for (size_t i = 0; i < arts.size(); i++, y += itemH()) {
+            if (!g.visible(0, y, SCR_W, itemH())) continue;
             Article& a = arts[i];
+            if (a.wrapW != SCR_W) {
+                int maxL = isPortrait() ? 3 : 2;
+                a.titleLines = wrapLines(a.title.c_str(), SCR_W - TH_W - 34, F_BODYB, maxL + 1);
+                if ((int)a.titleLines.size() > maxL) { a.titleLines.resize(maxL); a.titleLines[maxL - 1] += " …"; }
+                a.wrapW = SCR_W;
+            }
             int ix = 10, iy = y + 6;
             if (a.thumb) {
                 a.thumbUsed = core::now;
                 g.blit(ix, iy, TH_W, TH_H, a.thumb);
-                // Ecken abrunden
-                g.roundRect(ix - 2, iy - 2, TH_W + 4, TH_H + 4, 7, col::BG, 3);
             } else {
                 g.fillRoundRect(ix, iy, TH_W, TH_H, 5, col::CARD);
                 if (a.thumbState == 1) ui::spinner(g, ix + TH_W / 2, iy + TH_H / 2, 7, col::DIM);
@@ -332,11 +377,11 @@ public:
             g.textFit(tx, y + 4, meta.c_str(), tw - 40, F_SMALL, col::ACCENT);
             if (!a.topline.empty()) g.text(SCR_W - 12, y + 4, isoTime(a.date), F_SMALL, col::DIM, AL_RIGHT);
             for (size_t k = 0; k < a.titleLines.size(); k++) g.textFit(tx, y + 20 + (int)k * 17, a.titleLines[k].c_str(), tw, F_BODYB, col::TEXT);
-            g.hline(tx, y + ITEM_H - 1, SCR_W - tx - 8, col::CARD);
+            g.hline(tx, y + itemH() - 1, SCR_W - tx - 8, col::CARD);
         }
-        sc.viewH = SCR_H - LIST_TOP;
-        sc.contentH = (int)arts.size() * ITEM_H + 8;
-        ui::scrollbar(g, SCR_W - 5, LIST_TOP + 2, SCR_H - LIST_TOP - 4, sc.contentH, (int)sc.offset);
+        sc.viewH = SCR_H - listTop();
+        sc.contentH = (int)arts.size() * itemH() + 8;
+        ui::scrollbar(g, SCR_W - 5, listTop() + 2, SCR_H - listTop() - 4, sc.contentH, (int)sc.offset);
         g.resetClip();
     }
 
@@ -346,9 +391,8 @@ public:
         g.setClip(0, ui::HEADER_H, SCR_W, SCR_H - ui::HEADER_H);
         int y = ui::HEADER_H + 8 - (int)dsc.offset;
         int ix = (SCR_W - BIG_W) / 2;
-        if (bigImg) {
-            g.blit(ix, y, BIG_W, BIG_H, bigImg);
-            g.roundRect(ix - 2, y - 2, BIG_W + 4, BIG_H + 4, 9, col::BG, 3);
+        if (big[0]) {
+            for (int k = 0; k < BP; k++) g.blit(ix, y + k * BPR, BIG_W, BPR, big[k]);
         } else {
             g.fillRoundRect(ix, y, BIG_W, BIG_H, 8, col::CARD);
             if (bigState == 1) ui::spinner(g, SCR_W / 2, y + BIG_H / 2, 12, col::DIM);
@@ -386,7 +430,7 @@ public:
             if (ui::backHit(e)) {
                 if (plat::backgroundBusy()) return;  // Bild laedt noch
                 view = 0;
-                free(bigImg); bigImg = nullptr; bigState = 0;
+                freeBig(); bigState = 0;
                 core::invalidate();
                 return;
             }
@@ -394,25 +438,24 @@ public:
             return;
         }
         if (ui::backHit(e)) { core::home(); return; }
-        if (e.type == TouchEv::TAP && e.y >= 38 && e.y < 68) {
-            int x = 8;
+        if (e.type == TouchEv::TAP && e.y >= 38 && e.y < listTop() - 2) {
             for (int i = 0; i < 6; i++) {
-                int w = textWidth(TABS[i], F_SMALL) + 12;
-                if (e.x >= x && e.x < x + w + 4 && i != tab) {
+                int x, y, w;
+                tabRect(i, x, y, w);
+                if (hit(e, x - 2, y - 4, w + 4, 30) && i != tab) {
                     if (plat::backgroundBusy()) { core::toast("Moment, lädt noch ..."); return; }
                     tab = i;
                     reload();
                     core::invalidate();
                 }
-                x += w + 4;
             }
             return;
         }
-        if (e.y0 < LIST_TOP) return;
+        if (e.y0 < listTop()) return;
         if (sc.handle(e)) return;
         if (e.type != TouchEv::TAP) return;
         if (arts.empty() && state == 3) { reload(); core::invalidate(); return; }
-        int i = (e.y - LIST_TOP + (int)sc.offset) / ITEM_H;
+        int i = (e.y - listTop() + (int)sc.offset) / itemH();
         if (i >= 0 && i < (int)arts.size()) openArticle(i);
     }
 };

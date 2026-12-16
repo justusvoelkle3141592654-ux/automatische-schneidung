@@ -51,6 +51,9 @@ public:
     virtual bool animated() { return false; }  // true = jedes Bild neu zeichnen
     // true = dieser Streifen (ab Zeile y) wird von der App direkt beschrieben (Video)
     virtual bool keepBand(int y) { return false; }
+    virtual bool portraitOK() { return false; }  // Layout auch fuer Hochformat?
+    virtual int bgDim() { return 2; }   // Hintergrundbild: 0 hell, 1 mittel, 2 dunkel, -1 keins
+    virtual bool allowSaver() { return true; }  // Nachtuhr darf starten
 };
 
 namespace core {
@@ -61,12 +64,23 @@ void home();
 App* current();
 void invalidate();           // naechstes Bild neu zeichnen
 void toast(const std::string& msg, uint32_t ms = 2200);
+void setRotationPref(int r);  // 0 quer, 1 hoch, 2 hoch gedreht
+int rotationPref();
+uint32_t idleMs();            // Zeit seit der letzten Beruehrung
+void setSaverMinutes(int m);  // Nachtuhr nach m Minuten (0 = aus)
+int saverMinutes();
 void drawOverlays(Gfx& g);   // Toast, Wecker-Overlay ...
 }  // namespace core
 
 // ── Bausteine
 namespace ui {
 const int HEADER_H = 36;
+extern bool wallOn;  // Hintergrundbild an/aus
+void background(Gfx& g, int dim);
+// Text mit leichtem Schatten (gut lesbar auf dem Hintergrundbild)
+void shadowText(Gfx& g, int x, int y, const char* s, const Font& f, uint16_t c, Align al = AL_LEFT);
+// Glasflaeche (halbtransparent dunkel)
+void glass(Gfx& g, int x, int y, int w, int h, int r = 12, uint8_t a = 200);
 // Kopfzeile mit Zurueck-Pfeil, Titel und Uhrzeit/WLAN rechts
 void header(Gfx& g, const char* title, bool back = true, uint16_t accent = col::ACCENT);
 bool backHit(const TouchEv& e);

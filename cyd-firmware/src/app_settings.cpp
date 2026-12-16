@@ -78,6 +78,7 @@ class Settings : public App {
 
 public:
     const char* name() override { return "Einstellungen"; }
+    bool portraitOK() override { return true; }
     void enter() override {
         view = 0;
         bright = plat::getInt("bright", 255);
@@ -93,7 +94,7 @@ public:
         if (!g.visible(0, y, SCR_W, 46)) return;
         ui::card(g, 10, y, SCR_W - 20, 44, col::CARD, 10);
         g.text(22, y + (sub ? 6 : 13), title, F_BODYB, col::TEXT);
-        if (sub) g.textFit(22, y + 24, sub, 200, F_SMALL, col::MUTE);
+        if (sub) g.textFit(22, y + 24, sub, SCR_W - (right ? 130 : 70), F_SMALL, col::MUTE);
         if (right) g.text(SCR_W - 24, y + 14, right, F_BODYB, col::ACCENT, AL_RIGHT);
         else g.line(SCR_W - 30, (float)y + 16, SCR_W - 24, (float)y + 22, 2, col::DIM), g.line(SCR_W - 24, (float)y + 22, SCR_W - 30, (float)y + 28, 2, col::DIM);
     }
@@ -117,9 +118,9 @@ public:
             g.fillCircle(26, (float)sy + 14, 8, col::GOOD);
             ui::icon(g, ui::IC_CHECK, 26, (float)sy + 14, 12, col::WHITE);
             std::string s = "Verbunden: " + plat::wifiSsid();
-            g.textFit(44, sy, s.c_str(), 260, F_BODYB, col::TEXT);
+            g.textFit(44, sy, s.c_str(), SCR_W - 54, F_BODYB, col::TEXT);
             std::string ip = "IP " + plat::wifiIp() + "  ·  Browser: http://cyd.local";
-            g.textFit(44, sy + 18, ip.c_str(), 270, F_SMALL, col::MUTE);
+            g.textFit(44, sy + 18, ip.c_str(), SCR_W - 54, F_SMALL, col::MUTE);
         } else {
             ui::spinner(g, 26, sy + 14, 8, col::WARN);
             g.text(44, sy + 6, "Warte auf Eingabe im Browser ...", F_BODY, col::MUTE);
@@ -138,7 +139,7 @@ public:
         if (g.visible(0, y, SCR_W, 46)) {
             ui::card(g, 10, y, SCR_W - 20, 44, col::CARD, 10);
             g.text(22, y + 13, "Helligkeit", F_BODYB, col::TEXT);
-            int sx = 120, sw = 170;
+            int sx = 120, sw = SCR_W - 150;
             g.fillRoundRect(sx, y + 19, sw, 6, 3, col::CARD2);
             int fx = sx + (bright - 20) * sw / 235;
             g.fillRoundRect(sx, y + 19, fx - sx, 6, 3, col::ACCENT);
@@ -147,13 +148,23 @@ public:
         y += 52;
         row(g, y, "Töne", "Tastentöne und Spielgeräusche", sound ? "An" : "Aus");
         y += 52;
+        static const char* ROT[3] = {"Quer", "Hoch", "Hoch 180°"};
+        row(g, y, "Ausrichtung", "Querformat oder Hochformat", ROT[core::rotationPref() % 3]);
+        y += 52;
+        row(g, y, "Hintergrundbild", "Foto der Katze", ui::wallOn ? "An" : "Aus");
+        y += 52;
+        char sv[16];
+        int m = core::saverMinutes();
+        if (m) snprintf(sv, sizeof sv, "%d Min.", m); else snprintf(sv, sizeof sv, "Aus");
+        row(g, y, "Nachtuhr", "Große Uhr, wenn nichts berührt wird", sv);
+        y += 52;
         row(g, y, "Touch neu kalibrieren", "Falls Tipps daneben landen");
         y += 52;
         std::string b = plat::wifiState() == plat::NET_CONNECTED ? "http://" + plat::wifiIp() + "  (oder cyd.local)" : std::string("erst WLAN verbinden");
         row(g, y, "Im Browser einstellen", b.c_str(), " ");
         y += 52;
         char info[64];
-        snprintf(info, sizeof info, "Version 6.3 · freier Speicher %u KB", (unsigned)(plat::freeHeap() / 1024));
+        snprintf(info, sizeof info, "Version 7.0 · freier Speicher %u KB", (unsigned)(plat::freeHeap() / 1024));
         row(g, y, "Über dieses Gerät", info, " ");
         y += 52;
         sc.contentH = y + (int)sc.offset - 46;
@@ -170,7 +181,7 @@ public:
         int y0 = 46 - (int)sc.offset;
         // Helligkeitsregler direkt ziehen
         if ((e.type == TouchEv::DOWN || e.type == TouchEv::MOVE) && e.y >= y0 + 52 && e.y < y0 + 96 && e.x >= 110 && e.x0 >= 110) {
-            int v = 20 + (e.x - 120) * 235 / 170;
+            int v = 20 + (e.x - 120) * 235 / (SCR_W - 150);
             if (v < 20) v = 20;
             if (v > 255) v = 255;
             bright = v;
@@ -191,7 +202,19 @@ public:
                 sound = !sound;
                 plat::putInt("sound", sound ? 1 : 0);
                 break;
-            case 3: core::go(&calib); return;
+            case 3: core::setRotationPref((core::rotationPref() + 1) % 3); return;
+            case 4:
+                ui::wallOn = !ui::wallOn;
+                plat::putInt("wall", ui::wallOn ? 1 : 0);
+                break;
+            case 5: {
+                static const int OPT[5] = {0, 1, 5, 10, 30};
+                int m = core::saverMinutes(), k = 0;
+                while (k < 5 && OPT[k] != m) k++;
+                core::setSaverMinutes(OPT[(k + 1) % 5]);
+                break;
+            }
+            case 6: core::go(&calib); return;
         }
         core::invalidate();
     }

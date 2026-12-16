@@ -96,6 +96,7 @@ class Notes : public App {
 
 public:
     const char* name() override { return "Notizen"; }
+    bool portraitOK() override { return true; }
     void enter() override { notes::load(); view = 0; sc.reset(); confirmDel = -1; }
     void leave() override { if (view == 1) save(); }
     bool animated() override {
@@ -135,17 +136,17 @@ public:
                 g.fillRoundRect(10, y, 5, H - 6, 2, NOTE_COL[notes::color(i) % 5]);
                 if (del) {
                     g.text(24, y + 15, "Notiz löschen?", F_BODYB, col::TEXT);
-                    ui::button(g, 170, y + 8, 64, 32, "Löschen", col::BAD, col::WHITE, F_SMALL);
-                    ui::button(g, 240, y + 8, 64, 32, "Nein", col::CARD2, col::TEXT, F_SMALL);
+                    ui::button(g, SCR_W - 150, y + 8, 64, 32, "Löschen", col::BAD, col::WHITE, F_SMALL);
+                    ui::button(g, SCR_W - 80, y + 8, 64, 32, "Nein", col::CARD2, col::TEXT, F_SMALL);
                 } else {
                     std::string t = notes::title(i);
-                    g.textFit(24, y + 7, t.c_str(), 270, F_BODYB, col::TEXT);
+                    g.textFit(24, y + 7, t.c_str(), SCR_W - 50, F_BODYB, col::TEXT);
                     const std::string& full = notes::text(i);
                     size_t nl = full.find('\n');
                     std::string prev = nl == std::string::npos ? std::string("") : full.substr(nl + 1);
                     for (auto& ch : prev) if (ch == '\n') ch = ' ';
                     if (prev.empty()) prev = "Keine weiteren Zeilen";
-                    g.textFit(24, y + 26, prev.c_str(), 270, F_SMALL, col::MUTE);
+                    g.textFit(24, y + 26, prev.c_str(), SCR_W - 50, F_SMALL, col::MUTE);
                 }
             }
             y += H;
@@ -175,7 +176,7 @@ public:
         if (e.type == TouchEv::LONG) { confirmDel = idx; core::invalidate(); return; }
         if (e.type != TouchEv::TAP) return;
         if (confirmDel == idx) {
-            if (e.x >= 170 && e.x < 234) { notes::remove(idx); core::toast("Notiz gelöscht"); }
+            if (e.x >= SCR_W - 150 && e.x < SCR_W - 86) { notes::remove(idx); core::toast("Notiz gelöscht"); }
             confirmDel = -1;
             core::invalidate();
             return;
@@ -185,15 +186,19 @@ public:
     }
 
     // ── Bearbeiten
+    int colX() const { return isPortrait() ? 104 : 150; }
+    int kbX() const { return isPortrait() ? 124 : 174; }
     void drawEdit(Gfx& g) {
         ui::header(g, "Notiz");
         // Farbe + Tastatur-Schalter in der Kopfzeile
         if (g.visible(0, 0, SCR_W, ui::HEADER_H)) {
-            g.fillCircle(150, 18, 9, NOTE_COL[notes::color(sel) % 5]);
-            g.ring(150, 18, 12, 1.5f, col::LINE);
-            g.fillRoundRect(174, 6, 38, 24, 8, kbShown ? col::ACCENT : col::CARD2);
-            ui::icon(g, ui::IC_KEYBOARD, 193, 18, 22, col::WHITE);
+            int cx = colX(), kx = kbX();
+            g.fillCircle((float)cx, 18, 9, NOTE_COL[notes::color(sel) % 5]);
+            g.ring((float)cx, 18, 12, 1.5f, col::LINE);
+            g.fillRoundRect(kx, 6, 38, 24, 8, kbShown ? col::ACCENT : col::CARD2);
+            ui::icon(g, ui::IC_KEYBOARD, kx + 19.f, 18, 22, col::WHITE);
         }
+        kb.y = SCR_H - ui::Keyboard::H;
         int top = ui::HEADER_H + 4;
         int bottom = kbShown ? kb.y : SCR_H;
         if (linesDirty) {
@@ -204,7 +209,7 @@ public:
         edSc.viewH = bottom - top - 4;
         edSc.contentH = (int)lines.size() * LH + 8;
         g.setClip(0, top, SCR_W, bottom - top);
-        g.fillRect(0, top, SCR_W, bottom - top, col::BG);
+        g.fillRectA(0, top, SCR_W, bottom - top, col::BG, 215);
         int y = top + 4 - (int)edSc.offset;
         bool blink = (core::now / 500) % 2 == 0;
         for (size_t i = 0; i < lines.size(); i++, y += LH) {
@@ -240,8 +245,8 @@ public:
             return;
         }
         if (e.type == TouchEv::TAP && e.y < ui::HEADER_H) {
-            if (e.x >= 132 && e.x < 168) { notes::setColor(sel, (notes::color(sel) + 1) % 5); }
-            if (e.x >= 170 && e.x < 216) { kbShown = !kbShown; }
+            if (abs(e.x - colX()) < 18) { notes::setColor(sel, (notes::color(sel) + 1) % 5); }
+            if (e.x >= kbX() - 2 && e.x < kbX() + 44) { kbShown = !kbShown; }
             core::invalidate();
             return;
         }

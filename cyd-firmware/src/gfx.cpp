@@ -1,4 +1,11 @@
 #include "gfx.h"
+
+int g_scrW = 320, g_scrH = 240, g_bandH = 30;
+void setScreenPortrait(bool p) {
+    g_scrW = p ? 240 : 320;
+    g_scrH = p ? 320 : 240;
+    g_bandH = p ? 40 : 30;
+}
 #include <math.h>
 
 static inline uint16_t sw(uint16_t c) { return (uint16_t)((c >> 8) | (c << 8)); }
@@ -61,7 +68,7 @@ bool Gfx::visible(int x, int y, int w, int h) const {
 
 void Gfx::fill(uint16_t c) {
     uint16_t s = sw(c);
-    for (int i = 0; i < SCR_W * BAND_H; i++) buf[i] = s;
+    for (int i = 0; i < BAND_PIXELS; i++) buf[i] = s;
 }
 
 void Gfx::pixel(int x, int y, uint16_t c) {
@@ -81,6 +88,7 @@ void Gfx::pixelA(int x, int y, uint16_t c, uint8_t a) {
 }
 
 void Gfx::fillRect(int x, int y, int w, int h, uint16_t c) {
+    if (alpha < 250) { fillRectA(x, y, w, h, c, alpha); return; }
     int x0 = imax(x, cx0), x1 = imin(x + w, cx1);
     int y0 = imax(imax(y, cy0), bandY), y1 = imin(imin(y + h, cy1), bandY + BAND_H);
     if (x0 >= x1 || y0 >= y1) return;
@@ -123,7 +131,7 @@ void Gfx::gradientH(int x, int y, int w, int h, uint16_t left, uint16_t right) {
 // wird exakt berechnet. Das reicht fuer saubere Kanten bei Kreisen, Linien usw.
 namespace {
 const int SUB = 4;
-uint16_t covRow[SCR_W];
+uint16_t covRow[SCR_MAX];
 
 struct Span { float l, r; };
 
@@ -170,9 +178,15 @@ void rasterRows(Gfx& g, float top, float bottom, uint16_t c, F spans) {
         }
         uint16_t sc = sw(c);
         uint16_t* p = &g.buf[(y - g.bandY) * SCR_W];
+        int ga = g.alpha;
         for (int x = mn; x <= mx; x++) {
             int a = covRow[x];
             if (a <= 0) continue;
+            if (ga < 255) {
+                a = (a > 255 ? 255 : a) * ga / 255;
+                if (a > 0) p[x] = sw(blend565(c, sw(p[x]), (uint8_t)a));
+                continue;
+            }
             if (a >= 252) p[x] = sc;
             else p[x] = sw(blend565(c, sw(p[x]), (uint8_t)a));
         }
@@ -349,6 +363,17 @@ void Gfx::gradRoundRect(int x, int y, int w, int h, int r, uint16_t top, uint16_
 }
 
 // ───────────────────────────────── Bilder
+void Gfx::wallpaper(const uint16_t* img, int dim) {
+    int y0 = imax(cy0, bandY), y1 = imin(cy1, bandY + BAND_H);
+    for (int y = y0; y < y1; y++) {
+        const uint16_t* s = img + y * SCR_W;
+        uint16_t* d = &buf[(y - bandY) * SCR_W];
+        if (dim == 0) for (int x = cx0; x < cx1; x++) d[x] = sw(s[x]);
+        else if (dim == 1) for (int x = cx0; x < cx1; x++) d[x] = sw((uint16_t)((s[x] >> 1) & 0x7BEF));
+        else for (int x = cx0; x < cx1; x++) d[x] = sw((uint16_t)(((s[x] >> 2) & 0x39E7) + ((s[x] >> 3) & 0x18E3)));  // 37,5 %
+    }
+}
+
 void Gfx::blit(int x, int y, int w, int h, const uint16_t* px, int scale) {
     if (scale < 1) scale = 1;
     int W = w * scale, H = h * scale;

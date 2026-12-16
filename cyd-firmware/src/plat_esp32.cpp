@@ -43,6 +43,7 @@ static DNSServer dns;
 static uint16_t* bands[2];
 static int bandIdx = 0;
 static bool dmaOk = false;
+static int curRot = 0;
 static int cSwap = 0, cXa = 200, cXb = 3700, cYa = 240, cYb = 3800;
 
 static SemaphoreHandle_t mtx;
@@ -88,8 +89,8 @@ void begin() {
     tft.init();
     tft.setRotation(1);
     tft.fillScreen(TFT_BLACK);
-    bands[0] = (uint16_t*)heap_caps_malloc(SCR_W * BAND_H * 2, MALLOC_CAP_DMA);
-    bands[1] = (uint16_t*)heap_caps_malloc(SCR_W * BAND_H * 2, MALLOC_CAP_DMA);
+    bands[0] = (uint16_t*)heap_caps_malloc(BAND_PIXELS * 2, MALLOC_CAP_DMA);
+    bands[1] = (uint16_t*)heap_caps_malloc(BAND_PIXELS * 2, MALLOC_CAP_DMA);
     dmaOk = tft.initDMA();
     touchSPI.begin(TOUCH_CLK, TOUCH_MISO, TOUCH_MOSI, TOUCH_CS);
     touch.begin(touchSPI);
@@ -153,12 +154,21 @@ bool touchRead(int& x, int& y) {
     int rx, ry;
     if (!touchRaw(rx, ry)) return false;
     int xs = cSwap ? ry : rx, ys = cSwap ? rx : ry;
-    x = map(xs, cXa, cXb, 40, 280);
-    y = map(ys, cYa, cYb, 40, 200);
-    x = constrain(x, 0, SCR_W - 1);
-    y = constrain(y, 0, SCR_H - 1);
+    int lx = map(xs, cXa, cXb, 40, 280);  // Kalibrierung gilt fuer Querformat
+    int ly = map(ys, cYa, cYb, 40, 200);
+    lx = constrain(lx, 0, 319);
+    ly = constrain(ly, 0, 239);
+    if (curRot == 1) { x = 239 - ly; y = lx; }        // Hochformat
+    else if (curRot == 2) { x = ly; y = 319 - lx; }   // Hochformat gedreht
+    else { x = lx; y = ly; }
     return true;
 }
+void setRotation(int r) {
+    curRot = r;
+    tft.setRotation(r == 1 ? 0 : (r == 2 ? 2 : 1));
+    setScreenPortrait(r != 0);
+}
+int rotation() { return curRot; }
 void setTouchCalibration(int s, int xa, int xb, int ya, int yb) { cSwap = s; cXa = xa; cXb = xb; cYa = ya; cYb = yb; }
 
 int32_t getInt(const char* key, int32_t def) {

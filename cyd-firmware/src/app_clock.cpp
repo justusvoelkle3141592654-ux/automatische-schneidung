@@ -63,23 +63,45 @@ class ClockApp : public App {
 
 public:
     const char* name() override { return "Uhr"; }
+    bool portraitOK() override { return true; }
     bool animated() override { return (tab == 0 && swRun) || (tab == 1 && tmRun) || tab == 2; }
 
     void bigButton(Gfx& g, int x, int y, int w, const char* label, uint16_t bg) { ui::button(g, x, y, w, 40, label, bg, col::WHITE, F_MED); }
 
+    // ── Layout (quer und hochkant)
+    bool P() const { return isPortrait(); }
+    int swY() const { return P() ? 100 : 78; }
+    int swBtnY() const { return P() ? 180 : 150; }
+    int swBtnW() const { return (SCR_W - 50) / 2; }
+    float tmCx() const { return P() ? SCR_W / 2.f : 92.f; }
+    float tmCy() const { return P() ? 140.f : 138.f; }
+    void presetRect(int i, int& x, int& y, int& w) const {
+        if (P()) { w = (SCR_W - 40) / 3; x = 14 + (i % 3) * (w + 6); y = 214 + (i / 3) * 31; }
+        else { w = 62; x = 178 + (i % 2) * 68; y = 78 + (i / 2) * 34; }
+    }
+    void tmBtnRect(int k, int& x, int& y, int& w) const {
+        if (P()) { w = (SCR_W - 38) / 2; x = 14 + k * (w + 10); y = 278; }
+        else { w = 62; x = 178 + k * 68; y = 182; }
+    }
+    int alY() const { return P() ? 110 : 88; }
+    int alSwY() const { return P() ? 236 : 186; }
+
     void drawStopwatch(Gfx& g) {
         char b[20];
         fmtSw(swElapsed(), b, sizeof b);
-        g.text(SCR_W / 2, 78, b, F_HUGE, col::TEXT, AL_CENTER);
-        bigButton(g, 20, 150, 135, swRun ? "Stopp" : "Start", swRun ? col::BAD : col::GOOD);
-        bigButton(g, 165, 150, 135, swRun ? "Runde" : "Zurücksetzen", col::CARD2);
-        for (int i = 0; i < lapCount && i < 2; i++) {
+        const Font& f = textWidth(b, F_HUGE) > SCR_W - 12 ? F_LARGE : F_HUGE;
+        ui::shadowText(g, SCR_W / 2, swY() + (&f == &F_LARGE ? 12 : 0), b, f, col::TEXT, AL_CENTER);
+        int bw = swBtnW(), by = swBtnY();
+        bigButton(g, 20, by, bw, swRun ? "Stopp" : "Start", swRun ? col::BAD : col::GOOD);
+        bigButton(g, 30 + bw, by, bw, swRun ? "Runde" : "Zurücksetzen", col::CARD2);
+        int maxLaps = P() ? 4 : 2;
+        for (int i = 0; i < lapCount && i < maxLaps; i++) {
             int idx = lapCount - 1 - i;
             char l[40], t[20];
             uint32_t prev = idx > 0 ? laps[idx - 1] : 0;
             fmtSw(laps[idx] - prev, t, sizeof t);
             snprintf(l, sizeof l, "Runde %d", idx + 1);
-            int y = 198 + i * 19;
+            int y = by + 48 + i * 19;
             g.text(30, y, l, F_BODY, col::MUTE);
             g.text(SCR_W - 30, y, t, F_BODYB, col::TEXT, AL_RIGHT);
         }
@@ -88,46 +110,50 @@ public:
     void drawTimer(Gfx& g) {
         uint32_t rem = tmRemaining();
         float frac = tmTotal ? (float)rem / tmTotal : 0;
-        float cx = 92, cy = 138, r = 62;
+        float cx = tmCx(), cy = tmCy(), r = 62;
         g.ring(cx, cy, r, 8, col::CARD2);
         if (frac > 0.002f) g.arc(cx, cy, r, 8, 0, 360 * frac, col::ACCENT);
         char b[20];
         fmtTm(rem, b, sizeof b);
         g.text((int)cx, (int)cy - 16, b, F_LARGE, col::TEXT, AL_CENTER);
         g.text((int)cx, (int)cy + 18, tmRun ? "läuft" : (rem < tmTotal ? "pausiert" : "bereit"), F_SMALL, col::MUTE, AL_CENTER);
-        // rechte Seite: Voreinstellungen und Steuerung
         const int pre[6] = {1, 3, 5, 10, 15, 30};
         for (int i = 0; i < 6; i++) {
             char p[8];
             snprintf(p, sizeof p, "%d min", pre[i]);
-            int x = 178 + (i % 2) * 68, y = 78 + (i / 2) * 34;
+            int x, y, w;
+            presetRect(i, x, y, w);
             bool act = !tmRun && tmTotal == (uint32_t)pre[i] * 60000;
-            ui::pill(g, x, y, 62, 28, p, act);
+            ui::pill(g, x, y, w, 28, p, act);
         }
-        bigButton(g, 178, 182, 62, tmRun ? "Pause" : "Start", tmRun ? col::WARN : col::GOOD);
-        bigButton(g, 246, 182, 62, "Reset", col::CARD2);
+        int x, y, w;
+        tmBtnRect(0, x, y, w);
+        bigButton(g, x, y, w, tmRun ? "Pause" : "Start", tmRun ? col::WARN : col::GOOD);
+        tmBtnRect(1, x, y, w);
+        bigButton(g, x, y, w, "Reset", col::CARD2);
     }
 
     void drawAlarm(Gfx& g) {
         char b[8];
         snprintf(b, sizeof b, "%02d:%02d", alH, alM);
-        int y = 88;
-        g.text(SCR_W / 2, y, b, F_HUGE, alOn ? col::TEXT : col::DIM, AL_CENTER);
-        // Pfeile fuer Stunden/Minuten
+        int y = alY();
+        ui::shadowText(g, SCR_W / 2, y, b, F_HUGE, alOn ? col::TEXT : col::DIM, AL_CENTER);
         int hx = SCR_W / 2 - 52, mx = SCR_W / 2 + 52;
         for (int k = 0; k < 2; k++) {
             int x = k ? mx : hx;
             g.fillTriangle((float)x - 10, (float)y - 4, (float)x + 10, (float)y - 4, (float)x, (float)y - 16, col::ACCENT);
             g.fillTriangle((float)x - 10, (float)y + 66, (float)x + 10, (float)y + 66, (float)x, (float)y + 78, col::ACCENT);
         }
-        // Schalter
-        int sx = 40, sy = 186;
+        int sx = 24, sy = alSwY();
+        ui::card(g, 12, sy - 10, SCR_W - 24, P() ? 74 : 48);
         g.text(sx, sy + 4, "Wecker", F_MED, col::TEXT);
-        int tx = 130;
+        int tx = SCR_W - 76;
         g.fillRoundRect(tx, sy, 52, 28, 14, alOn ? col::GOOD : col::CARD2);
         g.fillCircle(alOn ? tx + 38.f : tx + 14.f, sy + 14.f, 11, col::WHITE);
+        int iy = P() ? sy + 36 : sy + 7;
+        int ix = P() ? sx : sx + 80;
         if (!plat::timeValid()) {
-            g.text(SCR_W - 20, sy + 6, "Keine Uhrzeit (WLAN)", F_SMALL, col::WARN, AL_RIGHT);
+            g.text(ix, iy, "Keine Uhrzeit (WLAN)", F_SMALL, col::WARN);
         } else if (alOn) {
             struct tm t;
             plat::localTime(t);
@@ -136,14 +162,16 @@ public:
             if (diff == 0) diff = 1440;
             char d[32];
             snprintf(d, sizeof d, "in %d h %02d min", diff / 60, diff % 60);
-            g.text(SCR_W - 20, sy + 7, d, F_BODY, col::MUTE, AL_RIGHT);
+            g.text(ix, iy, d, F_BODY, col::MUTE);
         }
     }
+
+    int tabW() const { return (SCR_W - 28 - 16) / 3; }
 
     void draw(Gfx& g) override {
         ui::header(g, "Uhr");
         const char* tabs[3] = {"Stoppuhr", "Timer", "Wecker"};
-        for (int i = 0; i < 3; i++) ui::pill(g, 14 + i * 100, 44, 92, 24, tabs[i], tab == i);
+        for (int i = 0; i < 3; i++) ui::pill(g, 14 + i * (tabW() + 8), 44, tabW(), 24, tabs[i], tab == i);
         if (tab == 0) drawStopwatch(g);
         else if (tab == 1) drawTimer(g);
         else drawAlarm(g);
@@ -154,45 +182,51 @@ public:
         if (e.type != TouchEv::TAP) return;
         apps::beep(1800, 25);
         if (e.y >= 40 && e.y < 72) {
-            int t = (e.x - 14) / 100;
+            int t = (e.x - 14) / (tabW() + 8);
             if (t >= 0 && t < 3) tab = t;
             core::invalidate();
             return;
         }
         if (tab == 0) {
-            if (hit(e, 20, 150, 135, 40)) {
+            int bw = swBtnW(), by = swBtnY();
+            if (hit(e, 20, by, bw, 40)) {
                 if (swRun) { swAcc += core::now - swStart; swRun = false; }
                 else { swStart = core::now; swRun = true; }
-            } else if (hit(e, 165, 150, 135, 40)) {
+            } else if (hit(e, 30 + bw, by, bw, 40)) {
                 if (swRun) { if (lapCount < 20) laps[lapCount++] = swElapsed(); }
                 else { swAcc = 0; lapCount = 0; }
             }
         } else if (tab == 1) {
             const int pre[6] = {1, 3, 5, 10, 15, 30};
+            bool used = false;
             for (int i = 0; i < 6; i++) {
-                int x = 178 + (i % 2) * 68, y = 78 + (i / 2) * 34;
-                if (hit(e, x, y, 62, 28) && !tmRun) { tmTotal = tmLeft = pre[i] * 60000; }
+                int x, y, w;
+                presetRect(i, x, y, w);
+                if (hit(e, x, y, w, 28)) { used = true; if (!tmRun) tmTotal = tmLeft = pre[i] * 60000; }
             }
-            if (hit(e, 178, 182, 62, 40)) {
+            int x0, y0, w0, x1, y1, w1;
+            tmBtnRect(0, x0, y0, w0);
+            tmBtnRect(1, x1, y1, w1);
+            if (hit(e, x0, y0, w0, 40)) {
                 if (tmRun) { tmLeft = tmRemaining(); tmRun = false; }
                 else if (tmLeft > 0) { tmEnd = core::now + tmLeft; tmRun = true; }
-            } else if (hit(e, 246, 182, 62, 40)) {
+            } else if (hit(e, x1, y1, w1, 40)) {
                 tmRun = false; tmLeft = tmTotal;
-            } else if (e.x < 170 && e.y > 72 && !tmRun) {
+            } else if (!used && fabsf(e.x - tmCx()) < 70 && fabsf(e.y - tmCy()) < 70 && !tmRun) {
                 // Tippen auf den Ring: obere Haelfte +1 min, untere -1 min
-                int d = e.y < 138 ? 60000 : -60000;
+                int d = e.y < tmCy() ? 60000 : -60000;
                 int nt = (int)tmTotal + d;
                 if (nt >= 60000 && nt <= 180 * 60000) tmTotal = tmLeft = nt;
             }
         } else {
-            int hx = SCR_W / 2 - 52, mx = SCR_W / 2 + 52, y = 88;
-            if (e.y < y + 30 && e.y > 60) {
+            int hx = SCR_W / 2 - 52, mx = SCR_W / 2 + 52, y = alY();
+            if (e.y < y + 30 && e.y > y - 28) {
                 if (abs(e.x - hx) < 40) alH = (alH + 1) % 24;
                 if (abs(e.x - mx) < 40) alM = (alM + 5) % 60;
             } else if (e.y > y + 40 && e.y < y + 92) {
                 if (abs(e.x - hx) < 40) alH = (alH + 23) % 24;
                 if (abs(e.x - mx) < 40) alM = (alM + 55) % 60;
-            } else if (hit(e, 120, 180, 72, 40)) {
+            } else if (e.y > alSwY() - 12 && e.y < alSwY() + 40) {
                 alOn = !alOn;
             }
             plat::putInt("alon", alOn);
@@ -272,17 +306,18 @@ void apps::drawAlarmOverlay(Gfx& g) {
     else snprintf(b, sizeof b, "00:00");
     g.text(SCR_W / 2, 104, b, F_HUGE, fg, AL_CENTER);
     if (alarmKind == AK_ALARM) {
-        ui::button(g, 20, 184, 135, 44, "Schlummern", flash ? col::BAD : col::WHITE, flash ? col::WHITE : col::BAD, F_MED);
-        ui::button(g, 165, 184, 135, 44, "Aus", flash ? col::BAD : col::WHITE, flash ? col::WHITE : col::BAD, F_MED);
+        int bw = (SCR_W - 50) / 2, by = SCR_H - 56;
+        ui::button(g, 20, by, bw, 44, "Schlummern", flash ? col::BAD : col::WHITE, flash ? col::WHITE : col::BAD, F_MED);
+        ui::button(g, 30 + bw, by, bw, 44, "Aus", flash ? col::BAD : col::WHITE, flash ? col::WHITE : col::BAD, F_MED);
     } else {
-        ui::button(g, 60, 184, 200, 44, "Aus", flash ? col::BAD : col::WHITE, flash ? col::WHITE : col::BAD, F_MED);
+        ui::button(g, SCR_W / 2 - 100, SCR_H - 56, 200, 44, "Aus", flash ? col::BAD : col::WHITE, flash ? col::WHITE : col::BAD, F_MED);
     }
 }
 
 bool apps::alarmOverlayTouch(const TouchEv& e) {
     if (alarmKind == AK_NONE) return false;
-    if (e.type == TouchEv::TAP && e.y > 175) {
-        if (alarmKind == AK_ALARM && e.x < 160) snoozeUntil = core::now + 5 * 60000;
+    if (e.type == TouchEv::TAP && e.y > SCR_H - 65) {
+        if (alarmKind == AK_ALARM && e.x < SCR_W / 2) snoozeUntil = core::now + 5 * 60000;
         stopAlarm();
     }
     return true;

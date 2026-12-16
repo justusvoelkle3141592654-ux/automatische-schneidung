@@ -30,6 +30,9 @@ void pushRect(int x, int y, int w, int h, const uint16_t* px);
 bool touchRead(int& x, int& y);
 bool touchRaw(int& rx, int& ry);  // fuer die Kalibrierung
 void setTouchCalibration(int axSwap, int xa, int xb, int ya, int yb);
+// Ausrichtung: 0 quer, 1 hochkant, 2 hochkant gedreht
+void setRotation(int r);
+int rotation();
 
 // ── Persistenter Speicher (NVS)
 int32_t getInt(const char* key, int32_t def);

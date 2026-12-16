@@ -7,7 +7,7 @@
 #include <string.h>
 #include <string>
 
-extern uint16_t g_fb[SCR_W * SCR_H];
+extern uint16_t g_fb[320 * 240];
 extern bool g_touchDown;
 extern int g_touchX, g_touchY;
 extern bool g_wifi;
@@ -62,6 +62,10 @@ int main(int argc, char** argv) {
             }
             g_touchDown = false;
             for (int i = 0; i < 3; i++) core::frame();
+        } else if (!strcmp(cmd, "rot")) {
+            sscanf(line, "%*s %d", &a);
+            core::setRotationPref(a);
+            core::frame();
         } else if (!strcmp(cmd, "shot")) {
             sscanf(line, "%*s %127s", s);
             shot(s);

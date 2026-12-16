@@ -1,0 +1,29 @@
+frames 5
+shot d_home
+drag 280 140 40 140 8
+frames 10
+shot d_home2
+tap 40 100
+frames 5
+shot d_snake
+tap 18 18
+frames 5
+drag 40 140 280 140 8
+frames 10
+tap 40 100
+frames 30
+shot d_news
+tap 160 100
+frames 20
+shot d_article
+tap 18 18
+tap 18 18
+frames 5
+tap 120 100
+frames 20
+shot d_weather
+tap 18 18
+frames 5
+rot 1
+frames 5
+shot d_port

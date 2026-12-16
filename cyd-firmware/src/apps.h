@@ -25,6 +25,7 @@ App* fly();
 App* ttt();
 App* quiz();
 App* settings();
+void startNightClock();  // Nachtuhr anzeigen (zurueck per Beruehrung)
 App* calibration();
 
 // Wecker/Timer-Alarm (ueberdeckt jede App)
