@@ -14,8 +14,10 @@ Danach steht im Fenster z. B. `bereit: http://192.168.178.20:8090`.
 
 ## Auf dem CYD
 
-App **Browser** öffnen. Der CYD findet den PC von selbst (gleiches WLAN) und
-schaltet auf den echten Chrome um. Ohne PC läuft der eingebaute Browser.
+In der Begleit-App (http://cyd.local) unter **Gerät → PC-Browser** die Adresse
+aus dem Fenster eintragen (z. B. `192.168.178.20:8090`). Danach die App
+**Browser** öffnen – der CYD schaltet auf den echten Chrome um. Ohne PC läuft
+der eingebaute Browser.
 
 - Tippen = klicken, nach oben/unten wischen = scrollen
 - Adressleiste antippen: Suchbegriff oder Adresse eingeben

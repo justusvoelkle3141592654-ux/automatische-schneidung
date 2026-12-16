@@ -25,7 +25,11 @@ size_t inFunc(JDEC* jd, uint8_t* buf, size_t n) {
     return n;
 }
 
-inline uint16_t* rowPtr(Ctx* c, int ty) { return c->parts[ty / c->partRows] + (ty % c->partRows) * c->tw; }
+// nullptr = dieser Block wird gerade nicht gebraucht (Dekodieren in mehreren Durchgaengen)
+inline uint16_t* rowPtr(Ctx* c, int ty) {
+    uint16_t* p = c->parts[ty / c->partRows];
+    return p ? p + (ty % c->partRows) * c->tw : nullptr;
+}
 
 int outFunc(JDEC* jd, void* bitmap, JRECT* r) {
     Ctx* c = (Ctx*)jd->device;
@@ -39,7 +43,9 @@ int outFunc(JDEC* jd, void* bitmap, JRECT* r) {
             if (x0 < c->cropX) x0 = c->cropX;
             if (x1 >= c->cropX + c->tw) x1 = c->cropX + c->tw - 1;
             if (x1 < x0) continue;
-            memcpy(rowPtr(c, ty) + (x0 - c->cropX), src + (y - r->top) * bw + (x0 - r->left), (x1 - x0 + 1) * 2);
+            uint16_t* row = rowPtr(c, ty);
+            if (!row) continue;
+            memcpy(row + (x0 - c->cropX), src + (y - r->top) * bw + (x0 - r->left), (x1 - x0 + 1) * 2);
         }
         return 1;
     }
@@ -56,6 +62,7 @@ int outFunc(JDEC* jd, void* bitmap, JRECT* r) {
             uint16_t v = src[(y - r->top) * bw + (x - r->left)];
             for (int ty = ty0; ty < ty1 && ty < c->th; ty++) {
                 uint16_t* row = rowPtr(c, ty);
+                if (!row) continue;
                 for (int tx = tx0; tx < tx1 && tx < c->tw; tx++) row[tx] = v;
             }
         }

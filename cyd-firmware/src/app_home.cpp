@@ -2,6 +2,7 @@
 // mehreren Seiten (Wischen zum Blaettern). Quer 4x2, hochkant 3x3 Kacheln.
 #include "apps.h"
 #include "plat.h"
+#include "perso.h"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -35,6 +36,7 @@ const Tile TILES[] = {
     {"photos", "Bilder", ui::IC_PHOTO, rgb(255, 120, 200), rgb(200, 70, 220), apps::photos},
     {"dice", "Würfel", ui::IC_DICE, rgb(240, 110, 120), rgb(190, 50, 90), apps::dice},
     {"videos", "Videos", ui::IC_VIDEO, rgb(255, 90, 140), rgb(190, 40, 120), apps::videos},
+    {"perso", "Personalisieren", ui::IC_PALETTE, rgb(255, 150, 90), rgb(220, 70, 160), apps::perso},
     {"settings", "Einstellungen", ui::IC_SETTINGS, rgb(130, 140, 165), rgb(80, 88, 112), apps::settings},
     {"snake", "Snake", ui::IC_SNAKE, rgb(90, 220, 110), rgb(30, 150, 80), apps::snake},
     {"blocks", "Blocksturz", ui::IC_BLOCKS, rgb(0, 200, 230), rgb(0, 120, 200), apps::blocks},
@@ -126,22 +128,42 @@ public:
         int s = isPressed ? 44 : 48;
         int ix = cx - s / 2, iy = y + 2 + (48 - s) / 2;
         g.fillRoundRectA(ix + 1, iy + 3, s, s, 14, rgb(0, 0, 0), 90);  // Schatten
-        g.gradRoundRect(ix, iy, s, s, 14, t.c1, t.c2);
-        g.alpha = 60;  // feiner Glanz oben
-        g.fillRoundRect(ix + 3, iy + 2, s - 6, s / 3, 10, rgb(255, 255, 255));
-        g.alpha = 255;
-        ui::icon(g, t.icon, (float)cx, (float)(iy + s / 2), s * 0.52f, col::WHITE);
+        if (perso::tileStyle == 2) {  // Glas: halbtransparent, Symbol in Farbe
+            g.fillRoundRectA(ix, iy, s, s, 14, rgb(16, 22, 40), 170);
+            g.alpha = 70;
+            g.roundRect(ix, iy, s, s, 14, rgb(255, 255, 255));
+            g.alpha = 255;
+            ui::icon(g, t.icon, (float)cx, (float)(iy + s / 2), s * 0.52f, t.c1);
+        } else {
+            uint16_t a = perso::tileStyle == 1 ? col::ACCENT : t.c1, b = perso::tileStyle == 1 ? col::ACCENT2 : t.c2;
+            g.gradRoundRect(ix, iy, s, s, 14, a, b);
+            g.alpha = 60;  // feiner Glanz oben
+            g.fillRoundRect(ix + 3, iy + 2, s - 6, s / 3, 10, rgb(255, 255, 255));
+            g.alpha = 255;
+            ui::icon(g, t.icon, (float)cx, (float)(iy + s / 2), s * 0.52f, col::WHITE);
+        }
         g.textFit(cx + 1, y + 55, t.label, cw - 4, F_SMALL, rgb(0, 0, 0), AL_CENTER);
         g.textFit(cx, y + 54, t.label, cw - 4, F_SMALL, col::WHITE, AL_CENTER);
     }
 
     void drawTop(Gfx& g) {
         std::string t = ui::clockStr();
-        char date[48] = "Keine Uhrzeit – WLAN verbinden";
+        char date[96] = "Keine Uhrzeit – WLAN verbinden";
         if (plat::timeValid()) {
             struct tm tm;
             plat::localTime(tm);
             snprintf(date, sizeof date, "%s, %d. %s", WD[tm.tm_wday], tm.tm_mday, MON[tm.tm_mon]);
+        }
+        std::string gr = perso::greeting();
+        if (!gr.empty()) {  // Begruessung statt Datum, Datum kurz dahinter
+            if (plat::timeValid()) {
+                struct tm tm;
+                plat::localTime(tm);
+                char sd[16];
+                snprintf(sd, sizeof sd, " · %.2s. %d.%d.", WD[tm.tm_wday], tm.tm_mday, tm.tm_mon + 1);
+                if (textWidth((gr + sd).c_str(), F_SMALL) <= (isPortrait() ? 230 : 190)) gr += sd;
+            }
+            snprintf(date, sizeof date, "%s", gr.c_str());
         }
         int temp, code;
         bool day;
@@ -252,7 +274,7 @@ public:
     bool allowSaver() override { return false; }
     int bgDim() override { return 2; }
     void enter() override { plat::setBacklight(40); }
-    void leave() override { plat::setBacklight((uint8_t)plat::getInt("bright", 255)); }
+    void leave() override { plat::setBacklight((uint8_t)perso::brightness()); }
     void draw(Gfx& g) override {
         std::string t = ui::clockStr();
         char date[48] = "";

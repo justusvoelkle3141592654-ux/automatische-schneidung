@@ -160,8 +160,22 @@ int httpGetBuffer(const std::string& url, uint8_t** out, size_t* len, size_t max
 }
 
 std::string findService(const char*) { return ""; }
-const uint16_t* customWallpaper(bool) { return nullptr; }
+static std::vector<uint8_t> gFlash;
+const uint8_t* flashRemap() {
+    if (gFlash.empty()) gFlash.assign(917504, 0xFF);
+    return gFlash.data();
+}
+void flashErase(size_t off, size_t len) {
+    flashRemap();
+    if (off + len <= gFlash.size()) memset(gFlash.data() + off, 0xFF, len);
+}
+void flashWrite(size_t off, const void* d, size_t n) {
+    flashRemap();
+    if (off + n <= gFlash.size()) memcpy(gFlash.data() + off, d, n);
+}
 void httpUserAgent(const char*) {}
+void httpFollow(bool) {}
+std::string httpLocation() { return ""; }
 
 void runInBackground(std::function<void()> job) { job(); }
 bool backgroundBusy() { return false; }

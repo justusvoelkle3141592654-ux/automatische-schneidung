@@ -9,24 +9,32 @@
 
 namespace html {
 
+// Kompakt gespeichert (wenig RAM): aller Text in einem String, Abschnitte als
+// Verweise darauf, Links in einem gemeinsamen Puffer.
 struct Run {
-    std::string text;
-    int16_t link = -1;  // Index in Page::links oder -1
-};
-struct Block {
-    uint8_t kind = 0;  // 0 Absatz, 1 Ueberschrift, 2 Listenpunkt
-    std::vector<Run> runs;
+    uint32_t off;     // Start in Page::text
+    uint16_t len;
+    int16_t link;     // Index des Links oder -1
+    uint8_t kind;     // 0 Absatz, 1 Ueberschrift, 2 Listenpunkt
+    uint8_t start;    // 1 = beginnt einen neuen Absatz
 };
 struct Page {
     std::string url, title;
-    std::vector<Block> blocks;
-    std::vector<std::string> links;
-    size_t textLen = 0;
-    void clear() { url.clear(); title.clear(); blocks.clear(); links.clear(); textLen = 0; }
+    std::string text;
+    std::vector<Run> runs;
+    std::string linkPool;           // Links mit '\n' getrennt (gleicher Server: nur Pfad)
+    std::vector<uint32_t> linkOff;
+    std::string origin;             // "https://host"
+    size_t textLen() const { return text.size(); }
+    int linkCount() const { return (int)linkOff.size(); }
+    std::string link(int i) const;
+    void clear() {
+        url.clear(); title.clear(); text.clear(); runs.clear(); linkPool.clear(); linkOff.clear(); origin.clear();
+    }
 };
 
 // liest den Datenstrom (hoechstens maxRaw Bytes) und fuellt page
-void parse(plat::Reader& r, const std::string& baseUrl, Page& page, size_t maxText = 20000, size_t maxRaw = 700000);
+void parse(plat::Reader& r, const std::string& baseUrl, Page& page, size_t maxText = 12000, size_t maxRaw = 700000);
 // relative Adresse aufloesen ("" = kein brauchbarer Link)
 std::string resolve(const std::string& base, const std::string& href);
 

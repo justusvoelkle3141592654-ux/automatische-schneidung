@@ -213,6 +213,26 @@ class Sudoku : public GameBase {
         }
         return false;
     }
+    // Anzahl Loesungen (bis max) - fuer eindeutige Raetsel
+    int solveCount(uint8_t* b, int max) const {
+        int best = -1, bestN = 10;
+        for (int i = 0; i < 81; i++) {
+            if (b[i]) continue;
+            int n = 0;
+            for (int d = 1; d <= 9; d++) if (okPlace(b, i, d)) n++;
+            if (n == 0) return 0;
+            if (n < bestN) { bestN = n; best = i; if (n == 1) break; }
+        }
+        if (best < 0) return 1;
+        int total = 0;
+        for (int d = 1; d <= 9 && total < max; d++) {
+            if (!okPlace(b, best, d)) continue;
+            b[best] = (uint8_t)d;
+            total += solveCount(b, max - total);
+            b[best] = 0;
+        }
+        return total;
+    }
     bool conflict(int i) const {
         int d = cur[i];
         if (!d) return false;
@@ -287,7 +307,16 @@ protected:
         int ord[81];
         for (int i = 0; i < 81; i++) ord[i] = i;
         for (int i = 80; i > 0; i--) { int j = rnd(i + 1); int t = ord[i]; ord[i] = ord[j]; ord[j] = t; }
-        for (int k = 0; k < 81 - giv[diff]; k++) cur[ord[k]] = 0;
+        // Felder leeren, solange das Raetsel eindeutig loesbar bleibt
+        int left = 81;
+        for (int k = 0; k < 81 && left > giv[diff]; k++) {
+            uint8_t keep = cur[ord[k]];
+            cur[ord[k]] = 0;
+            uint8_t tmp[81];
+            memcpy(tmp, cur, sizeof tmp);
+            if (solveCount(tmp, 2) != 1) cur[ord[k]] = keep;
+            else left--;
+        }
         for (int i = 0; i < 81; i++) given[i] = cur[i] != 0;
         sel = -1;
         elapsed = 0;

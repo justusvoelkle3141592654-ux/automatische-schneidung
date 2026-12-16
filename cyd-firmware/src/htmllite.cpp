@@ -20,7 +20,8 @@ const struct { const char* n; uint32_t cp; } ENT[] = {
 
 // Elemente, deren Inhalt komplett uebersprungen wird
 const char* SKIP[] = {"script", "style", "svg", "noscript", "template", "iframe", "select", "button",
-                      "sup", "math", "canvas", "video", "audio", "object", "textarea"};
+                      "sup", "math", "canvas", "video", "audio", "object", "textarea",
+                      "nav", "footer", "dialog"};
 const char* BLOCKS[] = {"p", "div", "br", "li", "tr", "table", "ul", "ol", "section", "article", "header",
                         "footer", "nav", "main", "blockquote", "pre", "dt", "dd", "figure", "figcaption",
                         "form", "h1", "h2", "h3", "h4", "h5", "h6", "hr", "aside", "summary", "details",
@@ -99,7 +100,7 @@ std::string decodeEntities(const std::string& s) {
 class Parser {
 public:
     Parser(const std::string& base, Page& p, size_t maxText) : base(base), page(p), maxText(maxText) {}
-    bool full() const { return page.textLen >= maxText; }
+    bool full() const { return page.text.size() >= maxText; }
 
     void text(const std::string& raw) {
         if (skipName.size()) return;
@@ -119,20 +120,22 @@ public:
             haveText = true;
         }
         if (o.empty()) return;
-        if (page.blocks.empty() || blockClosed) {
-            page.blocks.emplace_back();
-            page.blocks.back().kind = nextKind;
+        bool newBlock = page.runs.empty() || blockClosed;
+        if (newBlock || page.runs.back().link != curLink) {
+            // Leerzeichen am Anfang gehoert nicht zum Link
+            if (!newBlock && o[0] == ' ') { page.text += ' '; page.runs.back().len++; o.erase(0, 1); }
+            Run r;
+            r.off = (uint32_t)page.text.size();
+            r.len = 0;
+            r.link = (int16_t)curLink;
+            r.kind = newBlock ? nextKind : page.runs.back().kind;
+            r.start = newBlock ? 1 : 0;
+            page.runs.push_back(r);
             blockClosed = false;
         }
-        Block& b = page.blocks.back();
-        if (b.runs.empty() || b.runs.back().link != curLink) {
-            // Leerzeichen am Anfang gehoert nicht zum Link
-            if (!b.runs.empty() && o[0] == ' ') { b.runs.back().text += ' '; o.erase(0, 1); }
-            b.runs.emplace_back();
-            b.runs.back().link = (int16_t)curLink;
-        }
-        b.runs.back().text += o;
-        page.textLen += o.size();
+        if (page.runs.back().len + o.size() > 60000) return;
+        page.text += o;
+        page.runs.back().len += (uint16_t)o.size();
     }
 
     void endBlock(uint8_t kindAfter = 0) {
@@ -181,9 +184,12 @@ public:
             if (closing) { curLink = -1; return; }
             std::string u = resolve(base, decodeEntities(attr(t, "href")));
             curLink = -1;
-            if (!u.empty() && page.links.size() < 400) {
-                page.links.push_back(u);
-                curLink = (int)page.links.size() - 1;
+            if (!u.empty() && page.linkOff.size() < 250 && u.size() < 300) {
+                if (!page.origin.empty() && u.rfind(page.origin + "/", 0) == 0) u.erase(0, page.origin.size());
+                page.linkOff.push_back((uint32_t)page.linkPool.size());
+                page.linkPool += u;
+                page.linkPool += '\n';
+                curLink = (int)page.linkOff.size() - 1;
             }
             return;
         }
@@ -258,20 +264,28 @@ std::string resolve(const std::string& base, const std::string& href0) {
         std::string enc = out.substr(u + 5);
         size_t amp = enc.find('&');
         if (amp != std::string::npos) enc.erase(amp);
-        std::string dec;
-        for (size_t i = 0; i < enc.size(); i++) {
-            if (enc[i] == '%' && i + 2 < enc.size()) {
-                dec += (char)strtol(enc.substr(i + 1, 2).c_str(), nullptr, 16);
-                i += 2;
-            } else dec += enc[i] == '+' ? ' ' : enc[i];
-        }
+        std::string dec = urlDecode(enc);
         if (dec.rfind("http", 0) == 0) out = dec;
     }
     if (out.size() > 400) return "";
     return out;
 }
 
+std::string Page::link(int i) const {
+    if (i < 0 || i >= (int)linkOff.size()) return "";
+    size_t a = linkOff[i], e = linkPool.find('\n', a);
+    std::string u = linkPool.substr(a, e == std::string::npos ? std::string::npos : e - a);
+    if (!u.empty() && u[0] == '/') u = origin + u;
+    return u;
+}
+
 void parse(plat::Reader& r, const std::string& baseUrl, Page& page, size_t maxText, size_t maxRaw) {
+    {
+        size_t se = baseUrl.find("://");
+        size_t he = se == std::string::npos ? std::string::npos : baseUrl.find('/', se + 3);
+        page.origin = se == std::string::npos ? "" : baseUrl.substr(0, he);
+    }
+    page.text.reserve(maxText + 512);
     Parser p(baseUrl, page, maxText);
     std::string txt, tg;
     char buf[512];
@@ -314,11 +328,20 @@ void parse(plat::Reader& r, const std::string& baseUrl, Page& page, size_t maxTe
         }
     }
     if (!txt.empty() && st == 0) p.text(txt);
-    // leere Bloecke entfernen
-    std::vector<Block> keep;
-    for (auto& b : page.blocks)
-        if (!b.runs.empty()) keep.push_back(std::move(b));
-    page.blocks.swap(keep);
+    // leere Abschnitte entfernen, Speicher straffen
+    std::vector<Run> keep;
+    keep.reserve(page.runs.size());
+    for (size_t i = 0; i < page.runs.size(); i++) {
+        Run r = page.runs[i];
+        if (r.len == 0) {
+            if (r.start && i + 1 < page.runs.size()) page.runs[i + 1].start = 1;
+            continue;
+        }
+        keep.push_back(r);
+    }
+    page.runs.swap(keep);
+    page.text.shrink_to_fit();
+    page.linkPool.shrink_to_fit();
 }
 
 }  // namespace html

@@ -15,8 +15,8 @@ const uint16_t LINE = rgb(46, 57, 90);
 const uint16_t TEXT = rgb(236, 240, 248);
 const uint16_t MUTE = rgb(140, 150, 175);
 const uint16_t DIM = rgb(92, 102, 130);
-const uint16_t ACCENT = rgb(82, 140, 255);
-const uint16_t ACCENT2 = rgb(130, 96, 255);
+extern uint16_t ACCENT;   // Akzentfarbe (in "Personalisieren" waehlbar)
+extern uint16_t ACCENT2;
 const uint16_t GOOD = rgb(52, 208, 120);
 const uint16_t WARN = rgb(255, 176, 46);
 const uint16_t BAD = rgb(255, 84, 96);
@@ -70,13 +70,12 @@ uint32_t idleMs();            // Zeit seit der letzten Beruehrung
 void setSaverMinutes(int m);  // Nachtuhr nach m Minuten (0 = aus)
 int saverMinutes();
 void drawOverlays(Gfx& g);   // Toast, Wecker-Overlay ...
+bool overlayActive();        // Toast/Wecker sichtbar -> alle Baender werden neu gezeichnet
 }  // namespace core
 
 // ── Bausteine
 namespace ui {
 const int HEADER_H = 36;
-extern bool wallOn;      // Hintergrundbild an/aus
-extern bool wallCustom;  // eigenes Bild statt Katze (falls hochgeladen)
 void background(Gfx& g, int dim);
 // Text mit leichtem Schatten (gut lesbar auf dem Hintergrundbild)
 void shadowText(Gfx& g, int x, int y, const char* s, const Font& f, uint16_t c, Align al = AL_LEFT);
@@ -100,6 +99,7 @@ enum IconId {
     IC_NEWS, IC_WEATHER, IC_FUEL, IC_WAR, IC_NOTES, IC_CLOCK, IC_CALC, IC_PHOTO,
     IC_VIDEO, IC_SNAKE, IC_MAZE, IC_BLOCKS, IC_FLY, IC_TTT, IC_QUIZ, IC_SETTINGS,
     IC_2048, IC_SUDOKU, IC_DICE, IC_TRAIN, IC_BALL, IC_ALERT, IC_CAL, IC_WEB,
+    IC_PALETTE,
     IC_BACK, IC_PLAY, IC_PAUSE, IC_REFRESH, IC_PLUS, IC_TRASH, IC_CHECK, IC_BELL, IC_KEYBOARD,
 };
 void icon(Gfx& g, IconId id, float cx, float cy, float s, uint16_t c);

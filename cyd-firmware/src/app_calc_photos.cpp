@@ -2,6 +2,9 @@
 #include "apps.h"
 #include "plat.h"
 #include "photos.h"
+#include "jpeg.h"
+#include "perso.h"
+#include "store.h"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -149,64 +152,164 @@ class Photos : public App {
     bool drag = false;
     bool show = false;
     uint32_t lastSwitch = 0;
+    // eigene Fotos (JPEG im Flash) werden nach dem Zeichnen direkt aufs Display dekodiert
+    int user[store::NPHOTO];
+    int nUser = 0;
+    bool have = false, needPaint = false;
+    uint32_t bgFrame = 0;
+    bool dirtyOverlay = false;  // zuletzt mit Toast gezeichnet -> erst sauber neu zeichnen
+    int wallJob = -1;  // Foto, das als Hintergrund gesetzt werden soll
+    uint32_t wallJobFrame = 0;
+
+    int count() const { return nUser + 6; }
+    bool isUser(int i) const { return i < nUser; }
+    void scan() {
+        nUser = 0;
+        size_t len;
+        for (int i = 0; i < store::NPHOTO; i++)
+            if (store::photo(i, len)) user[nUser++] = i;
+        if (idx >= count()) idx = 0;
+    }
+    // Bildflaeche fuer eigene Fotos (4:3)
+    int ux() const { return (SCR_W - 232) / 2; }
+    int uy() const { return isPortrait() ? 50 : 41; }
+    void go(int d) {
+        idx = (idx + d + count()) % count();
+        have = false;
+        needPaint = false;
+        core::invalidate();
+    }
 
 public:
     const char* name() override { return "Bilder"; }
     float pstep() const { return isPortrait() ? 244.f : 198.f; }
     bool portraitOK() override { return true; }
-    void enter() override { slide = 0; show = false; }
-    bool animated() override { return drag || fabsf(slide) > 0.5f || show; }
+    void enter() override {
+        slide = 0;
+        show = false;
+        have = needPaint = false;
+        wallJob = -1;
+        scan();
+        if (nUser) idx = 0;
+    }
+    bool animated() override { return drag || fabsf(slide) > 0.5f || show || needPaint || wallJob >= 0; }
+    bool keepBand(int y) override {
+        if (!have || !isUser(idx) || core::frameCount <= bgFrame) return false;
+        return y + BAND_H > uy() && y < uy() + 174;
+    }
     void tick() override {
         if (!drag) {
             slide *= 0.6f;
             if (fabsf(slide) < 0.5f) slide = 0;
         }
-        if (show && core::now - lastSwitch > 4000) {
-            idx = (idx + 1) % 6;
-            slide = 200;
+        if (show && core::now - lastSwitch > 5000) {
+            go(1);
+            slide = isUser(idx) ? 0 : 200;
             lastSwitch = core::now;
+        }
+        if (needPaint && dirtyOverlay && !core::overlayActive()) { dirtyOverlay = false; core::invalidate(); return; }
+        if (needPaint && wallJob < 0 && !dirtyOverlay && !core::overlayActive() && slide == 0 && !drag && core::frameCount > bgFrame && isUser(idx)) {
+            size_t len;
+            const uint8_t* d = store::photo(user[idx], len);
+            needPaint = false;
+            if (d && jpegDecodeToScreen(d, len, ux(), uy(), 232, 174)) have = true;
+        }
+        if (wallJob >= 0 && core::frameCount > wallJobFrame) {
+            int i = wallJob;
+            wallJob = -1;
+            bool ok = store::wallFromPhoto(i);
+            if (ok) {
+                perso::setWallSrc(i);
+                perso::setWall(perso::W_CUSTOM);
+            }
+            have = false;
+            core::toast(ok ? "Als Hintergrund gesetzt" : "Das hat nicht geklappt", 2200);
+            core::invalidate();
         }
     }
     void draw(Gfx& g) override {
-        ui::header(g, "Bilder");
+        char title[32];
+        snprintf(title, sizeof title, "Bilder  %d/%d", idx + 1, count());
+        ui::header(g, title);
         const int S = isPortrait() ? 220 : 174;
         int y = isPortrait() ? 50 : 41;
         for (int k = -1; k <= 1; k++) {
-            int i = (idx + k + 6) % 6;
-            int x = (SCR_W - S) / 2 + (int)slide + k * (S + 24);
-            if (x > SCR_W || x + S < 0) continue;
-            g.setClip(0, y, SCR_W, S);
-            g.blitScaled(x, y, S, S, PHOTOS[i], PHOTO_SIZE, PHOTO_SIZE);
-            g.resetClip();
+            int i = (idx + k + count()) % count();
+            if (k != 0 && count() < 2) continue;
+            if (isUser(i)) {
+                int x = ux() + (int)slide + k * (232 + 24);
+                if (x > SCR_W || x + 232 < 0) continue;
+                g.setClip(0, uy(), SCR_W, 174);
+                g.fillRoundRect(x, uy(), 232, 174, 8, col::CARD);
+                ui::icon(g, ui::IC_PHOTO, x + 116.f, uy() + 87.f, 40, col::DIM);
+                g.resetClip();
+                // diese Flaeche wird gerade neu gezeichnet -> Foto danach wieder drauf
+                if (k == 0 && g.visible(x, uy(), 232, 174)) {
+                    have = false;
+                    needPaint = true;
+                    bgFrame = core::frameCount;
+                    dirtyOverlay = core::overlayActive();
+                }
+            } else {
+                int x = (SCR_W - S) / 2 + (int)slide + k * (S + 24);
+                if (x > SCR_W || x + S < 0) continue;
+                g.setClip(0, y, SCR_W, S);
+                g.blitScaled(x, y, S, S, PHOTOS[i - nUser], PHOTO_SIZE, PHOTO_SIZE);
+                g.resetClip();
+            }
         }
         // Pfeile & Info
         int ay = y + S / 2, by = SCR_H - 22;
         if (!isPortrait()) {
-            g.fillCircleA(24, ay, 16, rgb(16, 22, 40), 200);
-            ui::icon(g, ui::IC_BACK, 23, ay, 18, col::TEXT);
-            g.fillCircleA(SCR_W - 24, ay, 16, rgb(16, 22, 40), 200);
-            g.line(SCR_W - 27, ay - 7, SCR_W - 20, ay, 2.4f, col::TEXT);
-            g.line(SCR_W - 20, ay, SCR_W - 27, ay + 7, 2.4f, col::TEXT);
+            g.fillCircleA(20, ay, 15, rgb(16, 22, 40), 200);
+            ui::icon(g, ui::IC_BACK, 19, ay, 17, col::TEXT);
+            g.fillCircleA(SCR_W - 20, ay, 15, rgb(16, 22, 40), 200);
+            g.line(SCR_W - 23, ay - 7, SCR_W - 16, ay, 2.4f, col::TEXT);
+            g.line(SCR_W - 16, ay, SCR_W - 23, ay + 7, 2.4f, col::TEXT);
         }
-        for (int i = 0; i < 6; i++) g.fillCircle(SCR_W / 2 - 25 + i * 10.f, by + 7, 2.5f, i == idx ? col::ACCENT : col::CARD2);
-        g.text(14, by, PIC_NAMES[idx], F_BODYB, col::TEXT);
-        g.fillRoundRect(SCR_W - 96, by - 2, 84, 20, 10, show ? col::ACCENT : col::CARD);
-        g.text(SCR_W - 54, by + 1, show ? "Diashow an" : "Diashow", F_SMALL, col::TEXT, AL_CENTER);
+        char nm[24];
+        if (isUser(idx)) snprintf(nm, sizeof nm, "Foto %d", user[idx] + 1);
+        else snprintf(nm, sizeof nm, "%s", PIC_NAMES[idx - nUser]);
+        if (isPortrait()) g.text(SCR_W / 2, by - 26, nm, F_BODYB, col::TEXT, AL_CENTER);
+        else g.textFit(14, by, nm, isUser(idx) ? 110 : 150, F_BODYB, col::TEXT);
+        if (isUser(idx)) {
+            bool cur = perso::wall == perso::W_CUSTOM && perso::wallSrc == user[idx];
+            g.fillRoundRect(SCR_W - 196, by - 2, 96, 20, 10, cur ? col::GOOD : col::ACCENT);
+            g.text(SCR_W - 148, by + 1, cur ? "Ist Hintergrund" : "Als Hintergrund", F_SMALL, col::WHITE, AL_CENTER);
+        } else if (!nUser && !isPortrait()) {
+            g.text(SCR_W / 2 - 10, by + 1, "Eigene Fotos: Begleit-App", F_SMALL, col::DIM, AL_CENTER);
+        }
+        g.fillRoundRect(SCR_W - 92, by - 2, 80, 20, 10, show ? col::ACCENT : col::CARD);
+        g.text(SCR_W - 52, by + 1, show ? "Diashow an" : "Diashow", F_SMALL, col::TEXT, AL_CENTER);
+        if (wallJob >= 0) {
+            ui::glass(g, SCR_W / 2 - 110, SCR_H / 2 - 26, 220, 52, 12, 235);
+            ui::spinner(g, SCR_W / 2 - 80, SCR_H / 2, 10, col::ACCENT);
+            g.text(SCR_W / 2 - 60, SCR_H / 2 - 9, "Hintergrund wird erstellt", F_BODY, col::TEXT);
+        }
     }
     void onTouch(const TouchEv& e) override {
+        if (wallJob >= 0) return;
         if (ui::backHit(e)) { core::home(); return; }
         if (e.type == TouchEv::MOVE && (drag || (abs(e.dx()) > 10 && e.y0 > 40 && e.y0 < SCR_H - 40))) {
             drag = true;
             slide = (float)e.dx();
+            have = false;
             core::invalidate();
         } else if (e.type == TouchEv::UP && drag) {
             drag = false;
-            if (e.dx() < -50) { idx = (idx + 1) % 6; slide += pstep(); }
-            else if (e.dx() > 50) { idx = (idx + 5) % 6; slide -= pstep(); }
+            if (e.dx() < -50) { go(1); slide += pstep(); }
+            else if (e.dx() > 50) { go(-1); slide -= pstep(); }
+            core::invalidate();
         } else if (e.type == TouchEv::TAP) {
-            if (e.y > SCR_H - 28 && e.x > SCR_W - 100) { show = !show; lastSwitch = core::now; }
-            else if (e.x < 50) { idx = (idx + 5) % 6; slide = -pstep(); }
-            else if (e.x > SCR_W - 50) { idx = (idx + 1) % 6; slide = pstep(); }
+            int by = SCR_H - 22;
+            if (e.y > by - 8 && e.x > SCR_W - 96) { show = !show; lastSwitch = core::now; }
+            else if (e.y > by - 8 && isUser(idx) && e.x > SCR_W - 200 && e.x < SCR_W - 96) {
+                wallJob = user[idx];
+                wallJobFrame = core::frameCount + 1;
+                have = false;
+            }
+            else if (e.x < 44) { go(-1); slide = -pstep(); }
+            else if (e.x > SCR_W - 44) { go(1); slide = pstep(); }
             core::invalidate();
         }
     }

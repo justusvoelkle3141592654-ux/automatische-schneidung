@@ -3,287 +3,572 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0b1020">
+<meta name="theme-color" content="#0a0f1e">
 <title>CYD Begleiter</title>
 <style>
 :root{
-  --bg:#0b1020;--bg2:#121a33;--card:rgba(255,255,255,.055);--card2:rgba(255,255,255,.09);
-  --line:rgba(255,255,255,.1);--text:#eef2fb;--mute:#97a2c0;--dim:#5f6a88;
-  --acc:#5b93ff;--acc2:#8c6bff;--good:#38d47d;--warn:#ffb13a;--bad:#ff5a67;
-  --r:18px;--shadow:0 10px 30px rgba(0,0,0,.35);
+  --bg:#0a0f1e;--panel:#10172b;--card:#141c33;--card2:#1b2542;--line:rgba(255,255,255,.08);--line2:rgba(255,255,255,.14);
+  --text:#eef2fb;--mute:#9aa5c4;--dim:#626d8c;--acc:#528cff;--acc-rgb:82,140,255;
+  --good:#34c878;--warn:#ffb13a;--bad:#ff5a67;--r:16px;--shadow:0 12px 32px rgba(0,0,0,.35);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%}
-body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--text);
-  background:radial-gradient(1200px 600px at 10% -10%,#25336a 0%,transparent 60%),
-             radial-gradient(900px 500px at 110% 10%,#3b2366 0%,transparent 55%),var(--bg);
-  background-attachment:fixed;font-size:15px;line-height:1.4}
-.wrap{max-width:720px;margin:0 auto;padding:16px 16px calc(96px + env(safe-area-inset-bottom))}
-header.top{display:flex;align-items:center;gap:12px;padding:6px 2px 14px}
-.logo{width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,var(--acc),var(--acc2));
-  display:grid;place-items:center;box-shadow:var(--shadow)}
-.logo svg{width:22px;height:22px}
-header h1{font-size:1.15rem;margin:0;font-weight:700;letter-spacing:.2px}
-header .sub{color:var(--mute);font-size:.82rem}
-.status{margin-left:auto;display:flex;align-items:center;gap:7px;padding:7px 12px;border-radius:99px;
-  background:var(--card);border:1px solid var(--line);font-size:.8rem;color:var(--mute);cursor:pointer}
-.dot{width:8px;height:8px;border-radius:50%;background:var(--dim)}
-.dot.on{background:var(--good);box-shadow:0 0 0 4px rgba(56,212,125,.18)}
+html,body{margin:0;min-height:100%}
+body{font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--text);background:var(--bg)}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--acc)}
+.hidden{display:none!important}
+.muted{color:var(--mute)}.small{font-size:.84rem}
+
+/* ── Rahmen */
+.shell{display:grid;grid-template-columns:240px minmax(0,1fr) 380px;min-height:100vh}
+aside.side{position:sticky;top:0;height:100vh;padding:22px 14px;border-right:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;gap:4px}
+.brand{display:flex;align-items:center;gap:11px;padding:0 8px 20px}
+.logo{width:38px;height:38px;border-radius:11px;background:linear-gradient(135deg,var(--acc),#8a63ff);display:grid;place-items:center;flex:none}
+.logo svg{width:21px;height:21px}
+.brand b{display:block;font-size:1.02rem}
+.brand span{font-size:.78rem;color:var(--mute)}
+.nav{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border:0;border-radius:11px;background:none;color:var(--mute);cursor:pointer;text-align:left;font-weight:550}
+.nav svg{width:20px;height:20px;flex:none}
+.nav:hover{background:rgba(255,255,255,.04);color:var(--text)}
+.nav.on{background:rgba(var(--acc-rgb),.14);color:var(--text)}
+.nav.on svg{color:var(--acc)}
+.side .foot{margin-top:auto}
+.conn{display:flex;align-items:center;gap:9px;padding:11px 12px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-size:.84rem;cursor:pointer;width:100%;text-align:left}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--dim);flex:none}
+.dot.on{background:var(--good);box-shadow:0 0 0 4px rgba(52,200,120,.16)}
 .dot.off{background:var(--bad)}
-h2{font-size:1.25rem;margin:8px 2px 12px}
-h3{font-size:.8rem;margin:20px 4px 8px;color:var(--mute);text-transform:uppercase;letter-spacing:.08em;font-weight:600}
-.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin:10px 0;
-  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+main{padding:28px 32px 60px;min-width:0}
+.page{max-width:760px}
+.ptitle{display:flex;align-items:flex-end;gap:12px;margin:0 0 6px}
+.ptitle h1{font-size:1.6rem;margin:0;letter-spacing:-.01em}
+.lead{color:var(--mute);margin:0 0 22px}
+aside.prev{position:sticky;top:0;height:100vh;padding:28px 26px;border-left:1px solid var(--line);background:var(--panel)}
+.prev h4{margin:0 0 12px;font-size:.78rem;text-transform:uppercase;letter-spacing:.08em;color:var(--mute);font-weight:600}
+
+/* ── Geraet-Vorschau */
+.device{background:#05070d;border-radius:20px;padding:14px;box-shadow:var(--shadow),inset 0 0 0 1px rgba(255,255,255,.06)}
+.device canvas{display:block;width:100%;aspect-ratio:4/3;border-radius:6px;background:#000}
+.devmeta{display:flex;justify-content:space-between;margin-top:14px;font-size:.82rem;color:var(--mute)}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.stat b{display:block;font-size:1.02rem}
+.stat span{font-size:.76rem;color:var(--mute)}
+
+/* ── Karten und Formular */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px;margin:0 0 16px}
+.card h3{margin:0 0 4px;font-size:1rem}
+.card .desc{margin:0 0 14px;color:var(--mute);font-size:.86rem}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .row{display:flex;align-items:center;gap:10px}
 .grow{flex:1;min-width:0}
-input,select,textarea{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);
-  background:rgba(0,0,0,.25);color:var(--text);font:inherit;outline:none;transition:border .15s}
+.set{display:flex;align-items:center;gap:14px;padding:13px 0;border-top:1px solid var(--line)}
+.set:first-of-type{border-top:0;padding-top:4px}
+.set .t{flex:1;min-width:0}
+.set .t b{display:block;font-weight:600}
+.set .t span{color:var(--mute);font-size:.83rem}
+input[type=text],input[type=time],input[type=password],select,textarea{width:100%;padding:11px 13px;border-radius:11px;border:1px solid var(--line2);background:#0c1326;outline:none;transition:border-color .15s}
 input:focus,select:focus,textarea:focus{border-color:var(--acc)}
-textarea{min-height:96px;resize:vertical}
-label{display:block;font-size:.8rem;color:var(--mute);margin:10px 2px 6px}
-button{font:inherit;border:0;border-radius:12px;padding:11px 16px;cursor:pointer;color:#fff;
-  background:linear-gradient(135deg,var(--acc),#4677f0);font-weight:600;transition:transform .08s,opacity .2s}
-button:active{transform:scale(.97)}
-button.ghost{background:var(--card2);color:var(--text)}
-button.danger{background:rgba(255,90,103,.15);color:var(--bad)}
-button.small{padding:7px 11px;font-size:.85rem;border-radius:10px}
-button:disabled{opacity:.45}
-.seg{display:flex;background:rgba(0,0,0,.25);border:1px solid var(--line);border-radius:14px;padding:4px;gap:4px}
-.seg button{flex:1;background:transparent;color:var(--mute);padding:9px 6px;font-size:.9rem}
-.seg button.on{background:linear-gradient(135deg,var(--acc),#4677f0);color:#fff}
-.chips{display:flex;flex-wrap:wrap;gap:8px}
-.chip{display:inline-flex;align-items:center;gap:8px;padding:7px 8px 7px 13px;border-radius:99px;background:var(--card2);
-  border:1px solid var(--line);font-size:.88rem}
-.chip b{font-weight:600}
-.chip .x{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.08);
-  cursor:pointer;color:var(--mute);font-size:.85rem}
-.ac{position:relative}
-.ac-list{position:absolute;left:0;right:0;top:calc(100% + 4px);background:#18213f;border:1px solid var(--line);
-  border-radius:12px;overflow:hidden;z-index:20;box-shadow:var(--shadow)}
-.ac-list div{padding:11px 14px;cursor:pointer;border-bottom:1px solid var(--line)}
-.ac-list div:last-child{border:0}
-.ac-list div:hover{background:var(--card2)}
-.list .item{display:flex;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px solid var(--line)}
-.list .item:last-child{border:0}
-.time{font-variant-numeric:tabular-nums;font-weight:700;min-width:46px}
-.delay{font-size:.78rem;font-weight:700}
-.delay.ok{color:var(--good)}.delay.late{color:var(--warn)}.delay.bad{color:var(--bad)}
-.badge{display:inline-block;padding:2px 8px;border-radius:7px;font-size:.78rem;font-weight:700;color:#fff;white-space:nowrap}
-.p-regional{background:#3c6edc}.p-bus{background:#a03ca0}.p-suburban{background:#28aa5a}.p-national,.p-nationalExpress{background:#e63c3c}
-.p-tram{background:#d9822b}.p-subway{background:#2b7fd9}.p-walk{background:#555f7a}
-.muted{color:var(--mute)}.dim{color:var(--dim)}.small{font-size:.82rem}
-.cancel{text-decoration:line-through;color:var(--dim)}
-.journey{cursor:pointer}
-.journey .legs{display:none;margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
-.journey.open .legs{display:block}
-.leg{display:grid;grid-template-columns:52px 1fr;gap:2px 10px;padding:6px 0}
-.big{font-size:1.15rem;font-weight:700}
-.empty{text-align:center;color:var(--mute);padding:26px 10px}
-.spin{width:22px;height:22px;border-radius:50%;border:3px solid var(--card2);border-top-color:var(--acc);
-  animation:sp 0.8s linear infinite;margin:20px auto}
-@keyframes sp{to{transform:rotate(360deg)}}
-.switch{position:relative;width:50px;height:30px;flex:none}
+textarea{min-height:90px;resize:vertical}
+select{width:auto;min-width:150px}
+input[type=range]{width:200px;max-width:45vw;accent-color:var(--acc)}
+label.l{display:block;font-size:.8rem;color:var(--mute);margin:12px 2px 6px}
+.btn{border:0;border-radius:11px;padding:10px 16px;cursor:pointer;background:var(--acc);color:#fff;font-weight:600;transition:transform .08s,filter .15s;white-space:nowrap}
+.btn:hover{filter:brightness(1.08)}
+.btn:active{transform:scale(.97)}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.ghost{background:var(--card2);color:var(--text)}
+.btn.danger{background:rgba(255,90,103,.14);color:var(--bad)}
+.btn.sm{padding:7px 12px;font-size:.84rem;border-radius:9px}
+.seg{display:inline-flex;flex-wrap:wrap;background:#0c1326;border:1px solid var(--line2);border-radius:12px;padding:3px;gap:3px}
+.seg button{border:0;background:none;color:var(--mute);padding:8px 14px;border-radius:9px;cursor:pointer;font-weight:550}
+.seg button.on{background:var(--acc);color:#fff}
+.switch{position:relative;width:48px;height:28px;flex:none}
 .switch input{opacity:0;width:0;height:0}
-.switch span{position:absolute;inset:0;border-radius:99px;background:var(--card2);transition:.2s;cursor:pointer}
-.switch span:before{content:"";position:absolute;width:24px;height:24px;left:3px;top:3px;border-radius:50%;background:#fff;transition:.2s}
-.switch input:checked+span{background:var(--good)}
+.switch span{position:absolute;inset:0;border-radius:99px;background:var(--card2);transition:.2s;cursor:pointer;border:1px solid var(--line2)}
+.switch span:before{content:"";position:absolute;width:22px;height:22px;left:2px;top:2px;border-radius:50%;background:#fff;transition:.2s}
+.switch input:checked+span{background:var(--acc);border-color:transparent}
 .switch input:checked+span:before{transform:translateX(20px)}
-input[type=range]{padding:0;height:30px;background:transparent;border:0;accent-color:var(--acc)}
-.set{display:flex;align-items:center;gap:12px;padding:12px 2px;border-bottom:1px solid var(--line)}
-.set:last-child{border:0}
-.set .t{flex:1}.set .t div:first-child{font-weight:600}.set .t div:last-child{color:var(--mute);font-size:.82rem}
-.set select{width:auto;min-width:130px;padding:9px 12px}
-.note{white-space:pre-wrap;word-break:break-word}
-.cal-day{font-weight:700;margin:14px 4px 4px;color:var(--mute);font-size:.85rem}
-nav.tabs{position:fixed;left:0;right:0;bottom:0;padding:8px 10px calc(8px + env(safe-area-inset-bottom));
-  background:rgba(11,16,32,.82);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-top:1px solid var(--line);z-index:30}
-nav.tabs .in{max-width:720px;margin:0 auto;display:flex;justify-content:space-around}
-nav.tabs button{background:none;color:var(--dim);display:flex;flex-direction:column;align-items:center;gap:3px;
-  padding:6px 10px;font-size:.72rem;font-weight:600}
-nav.tabs button svg{width:24px;height:24px}
-nav.tabs button.on{color:var(--acc)}
-.toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%) translateY(20px);opacity:0;background:#1d2747;
-  border:1px solid var(--line);padding:11px 18px;border-radius:99px;box-shadow:var(--shadow);transition:.25s;z-index:50;font-weight:600}
-.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
-.hidden{display:none!important}
-.swap{width:42px;height:42px;padding:0;border-radius:50%;display:grid;place-items:center;flex:none}
-.hint{background:rgba(91,147,255,.1);border:1px solid rgba(91,147,255,.3);border-radius:14px;padding:12px 14px;color:#c7d6ff;font-size:.88rem}
-a{color:var(--acc)}
-</style>
-<style>
-.app{display:flex;align-items:center;gap:10px;padding:9px 2px;border-bottom:1px solid var(--line)}
-.app:last-child{border:0}
-.app .n{flex:1;font-weight:600}
-.app.off .n{color:var(--dim);font-weight:500}
-.app button.mv{width:34px;height:34px;padding:0;border-radius:10px;background:var(--card2);color:var(--text)}
-.pv{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:12px}
-.pv canvas{border-radius:10px;border:1px solid var(--line);max-width:100%;background:#000}
-.bar{height:8px;border-radius:9px;background:var(--card2);overflow:hidden;margin-top:12px}
-.bar div{height:100%;width:0;background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width .2s}
+.switch input:disabled+span{opacity:.5;cursor:default}
+
+/* ── Aussehen */
+.swatches{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.sw{width:38px;height:38px;border-radius:50%;border:0;cursor:pointer;position:relative;box-shadow:inset 0 0 0 1px rgba(255,255,255,.15)}
+.sw.on{box-shadow:0 0 0 3px var(--card),0 0 0 5px #fff}
+.sw.custom{background:conic-gradient(#ff5468,#ffb13a,#e6be3c,#34c878,#1ec3c8,#528cff,#8a63ff,#ff5fb4,#ff5468);overflow:hidden}
+.sw.custom input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.walls{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px}
+.wopt{border:2px solid transparent;border-radius:14px;padding:0;background:var(--card2);cursor:pointer;overflow:hidden;text-align:left;color:var(--text)}
+.wopt .th{aspect-ratio:4/3;display:grid;place-items:center;background-size:cover;background-position:center;font-size:.82rem;color:var(--mute)}
+.wopt .nm{padding:8px 10px;font-size:.84rem;font-weight:600}
+.wopt.on{border-color:var(--acc)}
+.tiles3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.tstyle{border:2px solid transparent;border-radius:14px;padding:14px 8px 10px;background:var(--card2);cursor:pointer;color:var(--text);font-weight:600;font-size:.86rem}
+.tstyle.on{border-color:var(--acc)}
+.tstyle .ic{width:40px;height:40px;border-radius:12px;margin:0 auto 8px}
+
+/* ── Galerie */
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px}
+.ph{background:var(--card2);border:1px solid var(--line);border-radius:14px;overflow:hidden;position:relative}
+.ph .im{aspect-ratio:4/3;background:#0c1326 center/cover no-repeat;display:grid;place-items:center;color:var(--dim)}
+.ph .im svg{width:34px;height:34px}
+.ph .bar2{display:flex;gap:6px;padding:8px}
+.ph .bar2 .btn{flex:1;padding:7px 6px;font-size:.8rem}
+.ph .bar2 .btn.danger{flex:none;width:36px}
+.ph .tag{position:absolute;top:8px;left:8px;background:var(--good);color:#04140b;font-size:.72rem;font-weight:700;padding:3px 8px;border-radius:99px}
+.ph.empty{border-style:dashed;cursor:pointer}
+.ph.empty:hover{border-color:var(--acc)}
+.drop{border:2px dashed var(--line2);border-radius:16px;padding:26px;text-align:center;color:var(--mute);cursor:pointer;transition:.15s;margin-bottom:16px}
+.drop.over,.drop:hover{border-color:var(--acc);background:rgba(var(--acc-rgb),.06);color:var(--text)}
+.drop b{color:var(--text)}
+.progress{height:6px;border-radius:9px;background:var(--card2);overflow:hidden;margin:-4px 0 16px}
+.progress div{height:100%;width:0;background:var(--acc);transition:width .2s}
+
+/* ── Apps */
+.apps{list-style:none;margin:0;padding:0}
+.apps li{display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:12px;background:var(--card2);margin-bottom:8px;border:1px solid var(--line);user-select:none}
+.apps li.off .n,.apps li.off .ic{opacity:.45}
+.apps li.drag{box-shadow:var(--shadow);border-color:var(--acc);position:relative;z-index:5}
+.apps .h{cursor:grab;color:var(--dim);padding:6px 2px;display:grid;place-items:center;touch-action:none}
+.apps .h svg{width:18px;height:18px}
+.apps .ic{width:32px;height:32px;border-radius:9px;flex:none;display:grid;place-items:center;color:#fff;font-weight:800;font-size:.8rem}
+.apps .n{flex:1;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.apps .pos{color:var(--dim);font-size:.78rem;min-width:28px;text-align:right}
+
+/* ── Listen */
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.chip{display:inline-flex;align-items:center;gap:8px;padding:6px 6px 6px 12px;border-radius:99px;background:var(--card2);border:1px solid var(--line);font-size:.88rem}
+.chip button{width:22px;height:22px;border-radius:50%;border:0;background:rgba(255,255,255,.08);color:var(--mute);cursor:pointer;line-height:1}
+.note{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px;border-left:4px solid var(--acc)}
+.note textarea{background:transparent;border:0;padding:4px;min-height:60px}
+.sc{display:grid;grid-template-columns:1fr 2fr;gap:8px;margin-bottom:8px}
+
+/* ── Mobil */
+.mtop{display:none}
+nav.tabs{display:none}
+.mprev{display:none;margin-bottom:18px}
+@media (max-width:1180px){.shell{grid-template-columns:220px minmax(0,1fr)}aside.prev{display:none}.mprev{display:block}}
+@media (max-width:760px){
+  .shell{display:block}
+  aside.side{display:none}
+  main{padding:0 14px calc(90px + env(safe-area-inset-bottom))}
+  .mtop{display:flex;align-items:center;gap:11px;position:sticky;top:0;background:rgba(10,15,30,.9);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);z-index:20;margin:0 -14px 10px;padding:12px 16px}
+  .mtop .conn{width:auto;margin-left:auto;padding:7px 12px}
+  .ptitle h1{font-size:1.35rem}
+  .grid2{grid-template-columns:1fr}
+  .card{padding:15px}
+  nav.tabs{display:flex;position:fixed;left:0;right:0;bottom:0;padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:rgba(12,18,36,.94);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:1px solid var(--line);z-index:30;justify-content:space-around}
+  nav.tabs button{background:none;border:0;color:var(--dim);display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px;font-size:.68rem;font-weight:600;cursor:pointer;flex:1}
+  nav.tabs button svg{width:23px;height:23px}
+  nav.tabs button.on{color:var(--acc)}
+  .set{flex-wrap:wrap}
+  input[type=range]{width:100%;max-width:none}
+  .sc{grid-template-columns:1fr}
+}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:40;display:flex;align-items:flex-end}
+.sheet .in{background:var(--panel);width:100%;border-radius:20px 20px 0 0;padding:10px 12px calc(18px + env(safe-area-inset-bottom));border-top:1px solid var(--line2)}
+.sheet .grab{width:40px;height:4px;border-radius:9px;background:var(--line2);margin:4px auto 10px}
+.toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);opacity:0;background:#1e2948;border:1px solid var(--line2);padding:11px 18px;border-radius:99px;box-shadow:var(--shadow);transition:.25s;z-index:60;font-weight:600;pointer-events:none;white-space:nowrap}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+@media (max-width:760px){.toast{bottom:92px}}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header class="top">
-    <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div>
-    <div><h1>CYD Begleiter</h1><div class="sub" id="devname">Mini-Apps fürs Display</div></div>
-    <div class="status" id="status" onclick="go('dev')"><span class="dot" id="dot"></span><span id="stxt">Suche …</span></div>
-  </header>
+<div class="shell">
+  <aside class="side">
+    <div class="brand"><div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div>
+      <div><b>CYD Begleiter</b><span>Mini-Apps fürs Display</span></div></div>
+    <div id="sideNav"></div>
+    <div class="foot"><button class="conn" onclick="go('device')"><span class="dot" data-dot></span><span data-conn>Suche …</span></button></div>
+  </aside>
 
-  <!-- ───── Notizen -->
-  <section id="v-notes">
-    <h2>Notizen</h2>
-    <div class="card">
-      <textarea id="newNote" placeholder="Neue Notiz …"></textarea>
-      <div class="row" style="margin-top:8px"><button onclick="addNote()">Hinzufügen</button></div>
-    </div>
-    <div id="noteList"></div>
-  </section>
+  <main>
+    <div class="mtop"><div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div>
+      <b>CYD Begleiter</b><button class="conn" onclick="go('device')"><span class="dot" data-dot></span><span data-conn>Suche …</span></button></div>
 
-  <!-- ───── Apps -->
-  <section id="v-apps" class="hidden">
-    <h2>Apps zusammenstellen</h2>
-    <div class="hint">Schalte ein, welche Apps auf dem Startbildschirm erscheinen, und ordne sie mit den Pfeilen.</div>
-    <div class="card" id="appList"><div class="empty">Verbinde dich mit dem CYD.</div></div>
-    <div class="row"><button onclick="saveApps()">Auf dem CYD speichern</button><button class="ghost" onclick="resetApps()">Alle zeigen</button></div>
-  </section>
-
-  <!-- ───── Hintergrund -->
-  <section id="v-wall" class="hidden">
-    <h2>Hintergrundbild</h2>
-    <div class="card">
-      <div class="seg" id="wallseg">
-        <button data-w="1">Katze</button><button data-w="2">Eigenes Bild</button><button data-w="0">Aus</button>
+    <!-- Uebersicht -->
+    <section class="page" data-page="home">
+      <div class="ptitle"><h1 id="hello">Übersicht</h1></div>
+      <p class="lead">Alles für deinen CYD an einem Ort – Änderungen landen sofort auf dem Gerät.</p>
+      <div class="mprev"><div class="device"><canvas data-preview width="640" height="480"></canvas></div></div>
+      <div class="grid2">
+        <div class="card"><h3>Aussehen</h3><p class="desc">Farbe, Hintergrund, Kacheln und Begrüßung.</p><button class="btn" onclick="go('look')">Personalisieren</button></div>
+        <div class="card"><h3>Galerie</h3><p class="desc" id="galSum">Bis zu 10 eigene Fotos für die Bilder-App und als Hintergrund.</p><button class="btn" onclick="go('gallery')">Fotos verwalten</button></div>
+        <div class="card"><h3>Startbildschirm</h3><p class="desc" id="appSum">Apps auswählen und per Ziehen sortieren.</p><button class="btn" onclick="go('apps')">Apps ordnen</button></div>
+        <div class="card"><h3>Notizen</h3><p class="desc" id="noteSum">Notizen am Handy schreiben, am CYD lesen.</p><button class="btn" onclick="go('notes')">Notizen öffnen</button></div>
       </div>
-    </div>
-    <div class="card">
-      <label style="margin-top:0">Eigenes Foto auswählen</label>
-      <input type="file" id="wallFile" accept="image/*">
-      <div class="set"><div class="t"><div>Abdunkeln</div><div>damit Schrift gut lesbar bleibt</div></div>
-        <input type="range" id="wallDim" min="0" max="70" value="25" style="max-width:160px"></div>
-      <div class="pv"><canvas id="cvL" width="320" height="240"></canvas><canvas id="cvP" width="240" height="320" style="height:240px"></canvas></div>
-      <div class="row" style="margin-top:12px"><button id="wallBtn" onclick="uploadWall()" disabled>Auf den CYD laden</button></div>
-      <div class="bar"><div id="wallBar"></div></div>
-    </div>
-  </section>
+      <div class="card"><h3>Schnell einstellen</h3>
+        <div class="set"><div class="t"><b>Helligkeit</b><span>Display-Beleuchtung</span></div><input type="range" min="10" max="255" data-k="bright"></div>
+        <div class="set"><div class="t"><b>Nachtmodus</b><span>Nachts automatisch dunkler</span></div><label class="switch"><input type="checkbox" data-k="nightOn"><span></span></label></div>
+        <div class="set"><div class="t"><b>Töne</b><span>Tastentöne und Spielgeräusche</span></div><label class="switch"><input type="checkbox" data-k="sound"><span></span></label></div>
+      </div>
+    </section>
 
-  <!-- ───── Geraet -->
-  <section id="v-dev" class="hidden">
-    <h2>Gerät</h2>
-    <div class="card" id="connCard">
-      <label>Adresse des CYD</label>
-      <div class="row"><input id="host" placeholder="cyd.local oder 192.168.x.x" class="grow"><button onclick="setHost()">Verbinden</button></div>
-      <div class="small muted" style="margin-top:8px" id="connInfo"></div>
-    </div>
+    <!-- Aussehen -->
+    <section class="page hidden" data-page="look">
+      <div class="ptitle"><h1>Aussehen</h1></div>
+      <p class="lead">Mach den CYD zu deinem – die Vorschau zeigt jede Änderung sofort.</p>
+      <div class="mprev"><div class="device"><canvas data-preview width="640" height="480"></canvas></div></div>
+      <div class="card"><h3>Akzentfarbe</h3><p class="desc">Für Knöpfe, Regler und Markierungen auf dem Gerät.</p>
+        <div class="swatches" id="swatches"></div></div>
+      <div class="card"><h3>Hintergrund</h3><p class="desc">Wähle ein Motiv – oder eines deiner Fotos aus der Galerie.</p>
+        <div class="walls" id="walls"></div>
+        <div class="set" style="margin-top:12px"><div class="t"><b>Abdunkeln</b><span>Damit Schrift gut lesbar bleibt</span></div>
+          <div class="seg" id="dimSeg"><button data-v="0">Aus</button><button data-v="1">Leicht</button><button data-v="2">Mittel</button><button data-v="3">Stark</button></div></div>
+      </div>
+      <div class="card"><h3>Kachelstil</h3><p class="desc">So sehen die App-Symbole auf dem Startbildschirm aus.</p>
+        <div class="tiles3" id="tileStyles"></div></div>
+      <div class="card"><h3>Begrüßung</h3><p class="desc">„Guten Morgen, …“ statt Datum auf dem Startbildschirm.</p>
+        <div class="set"><div class="t"><b>Begrüßung anzeigen</b><span>passt sich der Tageszeit an</span></div><label class="switch"><input type="checkbox" data-k="greet"><span></span></label></div>
+        <div class="set"><div class="t"><b>Dein Name</b></div><div class="row" style="flex:2;min-width:200px"><input type="text" id="nameIn" maxlength="24" placeholder="z. B. Justus" class="grow"><button class="btn" onclick="saveName()">Speichern</button></div></div>
+      </div>
+    </section>
 
-    <h3>Spritpreise</h3>
-    <div class="card">
-      <label style="margin-top:0">Tankerkönig-Schlüssel</label>
-      <div class="row"><input id="sKey" class="grow" placeholder="kostenlos auf creativecommons.tankerkoenig.de"><button onclick="saveKey()">Speichern</button></div>
-      <div class="small muted" style="margin-top:6px">Kostenlos registrieren unter <a href="https://creativecommons.tankerkoenig.de" target="_blank" rel="noopener">creativecommons.tankerkoenig.de</a>. Der Schlüssel wird nur auf dem CYD gespeichert.</div>
-    </div>
+    <!-- Galerie -->
+    <section class="page hidden" data-page="gallery">
+      <div class="ptitle"><h1>Galerie</h1></div>
+      <p class="lead">Bis zu 10 eigene Fotos. Sie erscheinen in der Bilder-App und lassen sich als Hintergrund nutzen.</p>
+      <div class="drop" id="drop"><b>Fotos hierher ziehen</b> oder tippen zum Auswählen<br><span class="small">Werden automatisch auf 320 × 240 zugeschnitten</span></div>
+      <input type="file" id="photoFile" accept="image/*" multiple hidden>
+      <div class="progress hidden" id="upProg"><div></div></div>
+      <div class="gallery" id="gallery"></div>
+    </section>
 
-    <h3>Anzeige</h3>
-    <div class="card">
-      <div class="set"><div class="t"><div>Helligkeit</div><div>Display-Beleuchtung</div></div>
-        <input type="range" id="sBright" min="20" max="255" style="max-width:180px"></div>
-      <div class="set"><div class="t"><div>Ausrichtung</div><div>Hochformat für die wichtigsten Apps</div></div>
-        <select id="sRot"><option value="0">Quer</option><option value="1">Hoch</option><option value="2">Hoch (gedreht)</option></select></div>
-      <div class="set"><div class="t"><div>Nachtuhr</div><div>Große Uhr, wenn nichts berührt wird</div></div>
-        <select id="sSaver"><option value="0">Aus</option><option value="1">nach 1 Min</option><option value="5">nach 5 Min</option><option value="10">nach 10 Min</option><option value="30">nach 30 Min</option></select></div>
-      <div class="set"><div class="t"><div>Töne</div><div>Tastentöne und Spielgeräusche</div></div>
-        <label class="switch"><input type="checkbox" id="sSound"><span></span></label></div>
-    </div>
+    <!-- Apps -->
+    <section class="page hidden" data-page="apps">
+      <div class="ptitle"><h1>Startbildschirm</h1></div>
+      <p class="lead">Ziehe Apps am Griff in die gewünschte Reihenfolge, der Schalter blendet sie aus. Wird automatisch gespeichert.</p>
+      <div class="card"><ul class="apps" id="appList"><li class="muted">Verbinde dich mit dem CYD.</li></ul>
+        <div class="row" style="margin-top:6px"><button class="btn ghost sm" onclick="resetApps()">Alle einblenden</button><span class="small muted" id="appCount"></span></div></div>
+    </section>
 
-    <h3>Info</h3>
-    <div class="card small" id="devInfo"><span class="muted">Nicht verbunden.</span></div>
-  </section>
+    <!-- Inhalte -->
+    <section class="page hidden" data-page="content">
+      <div class="ptitle"><h1>Inhalte</h1></div>
+      <p class="lead">Woher Wetter, Bahn, Nachrichten und Browser ihre Daten nehmen.</p>
+      <div class="card"><h3>Ort</h3><p class="desc">Für Wetter und Unwetterwarnungen.</p>
+        <div class="row"><input type="text" id="cityIn" placeholder="z. B. Jülich" class="grow"><button class="btn" onclick="saveCity()">Übernehmen</button></div></div>
+      <div class="card"><h3>Nachrichten</h3><p class="desc">Mit welcher Rubrik die App startet.</p>
+        <div class="seg" id="newsSeg"></div></div>
+      <div class="card"><h3>Bus &amp; Bahn</h3><p class="desc">Haltestellen für die Abfahrtstafel und feste Verbindungen.</p>
+        <label class="l">Haltestellen</label><div class="chips" id="stnChips"></div>
+        <div class="row"><input type="text" id="stnIn" placeholder="Haltestelle hinzufügen" class="grow"><button class="btn ghost" onclick="addStation()">Hinzufügen</button></div>
+        <label class="l">Verbindungen</label><div class="chips" id="conChips"></div>
+        <div class="row"><input type="text" id="conA" placeholder="Von" class="grow"><input type="text" id="conB" placeholder="Nach" class="grow"><button class="btn ghost" onclick="addCon()">+</button></div>
+      </div>
+      <div class="card"><h3>Browser-Schnellwahl</h3><p class="desc">Die vier Knöpfe auf der Startseite des Browsers.</p>
+        <div id="scList"></div><button class="btn" onclick="saveShortcuts()">Schnellwahl speichern</button></div>
+    </section>
+
+    <!-- Notizen -->
+    <section class="page hidden" data-page="notes">
+      <div class="ptitle"><h1>Notizen</h1></div>
+      <p class="lead">Erscheinen in der Notizen-App des CYD.</p>
+      <div class="card"><textarea id="newNote" placeholder="Neue Notiz …"></textarea>
+        <div class="row" style="margin-top:10px"><button class="btn" onclick="addNote()">Hinzufügen</button></div></div>
+      <div id="noteList"></div>
+    </section>
+
+    <!-- Geraet -->
+    <section class="page hidden" data-page="device">
+      <div class="ptitle"><h1>Gerät</h1></div>
+      <p class="lead">Verbindung, Anzeige und Dienste.</p>
+      <div class="card" id="connCard"><h3>Verbindung</h3><p class="desc" id="connInfo">Adresse des CYD im WLAN.</p>
+        <div class="row"><input type="text" id="hostIn" placeholder="cyd.local oder 192.168.x.x" class="grow"><button class="btn" onclick="setHost()">Verbinden</button></div></div>
+      <div class="card"><h3>Anzeige</h3>
+        <div class="set"><div class="t"><b>Helligkeit</b></div><input type="range" min="10" max="255" data-k="bright"></div>
+        <div class="set"><div class="t"><b>Ausrichtung</b><span>Hochformat für die wichtigsten Apps</span></div>
+          <div class="seg" id="rotSeg"><button data-v="0">Quer</button><button data-v="1">Hoch</button><button data-v="2">Hoch 180°</button></div></div>
+        <div class="set"><div class="t"><b>Nachtuhr</b><span>Große Uhr, wenn nichts berührt wird</span></div>
+          <select data-k="saver"><option value="0">Aus</option><option value="1">nach 1 Min.</option><option value="5">nach 5 Min.</option><option value="10">nach 10 Min.</option><option value="30">nach 30 Min.</option></select></div>
+        <div class="set"><div class="t"><b>Töne</b></div><label class="switch"><input type="checkbox" data-k="sound"><span></span></label></div>
+      </div>
+      <div class="card"><h3>Nachtmodus</h3><p class="desc">Dimmt den Bildschirm in diesem Zeitraum automatisch.</p>
+        <div class="set"><div class="t"><b>Aktiv</b></div><label class="switch"><input type="checkbox" data-k="nightOn"><span></span></label></div>
+        <div class="set"><div class="t"><b>Zeitraum</b></div><div class="row"><input type="time" id="nFrom" style="width:120px"><span class="muted">bis</span><input type="time" id="nTo" style="width:120px"></div></div>
+        <div class="set"><div class="t"><b>Helligkeit nachts</b></div><input type="range" min="5" max="150" data-k="nightBright"></div>
+      </div>
+      <div class="card"><h3>Spritpreise</h3><p class="desc">Tankerkönig-Schlüssel – kostenlos unter <a href="https://creativecommons.tankerkoenig.de" target="_blank" rel="noopener">creativecommons.tankerkoenig.de</a>. Wird nur auf dem CYD gespeichert.</p>
+        <div class="row"><input type="password" id="keyIn" class="grow" autocomplete="off"><button class="btn" onclick="saveKey()">Speichern</button></div></div>
+      <div class="card"><h3>PC-Browser (optional)</h3><p class="desc">Adresse des PC-Servers für echtes Chrome in der Browser-App. Leer lassen, wenn nicht genutzt.</p>
+        <div class="row"><input type="text" id="rbIn" class="grow" placeholder="z. B. 192.168.178.20:8090"><button class="btn ghost" onclick="saveRb()">Speichern</button></div></div>
+      <div class="card"><h3>Info</h3><div id="devInfo" class="small muted">Nicht verbunden.</div>
+        <div class="row" style="margin-top:12px"><button class="btn danger" onclick="restart()">CYD neu starten</button></div></div>
+    </section>
+  </main>
+
+  <aside class="prev">
+    <h4>Live-Vorschau</h4>
+    <div class="device"><canvas data-preview width="640" height="480"></canvas></div>
+    <div class="devmeta"><span id="pvName">CYD</span><span id="pvVer"></span></div>
+    <div class="stats">
+      <div class="stat"><b id="stWifi">–</b><span>WLAN-Signal</span></div>
+      <div class="stat"><b id="stHeap">–</b><span>Freier Speicher</span></div>
+      <div class="stat"><b id="stPhotos">–</b><span>Fotos</span></div>
+      <div class="stat"><b id="stApps">–</b><span>Apps sichtbar</span></div>
+    </div>
+  </aside>
 </div>
-
-<nav class="tabs"><div class="in">
-  <button data-v="notes" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7M9 7h4"/></svg>Notizen</button>
-  <button data-v="apps"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>Apps</button>
-  <button data-v="wall"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 17 5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.6"/></svg>Hintergrund</button>
-  <button data-v="dev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>Gerät</button>
-</div></nav>
+<nav class="tabs" id="tabNav"></nav>
 <div class="toast" id="toast"></div>
 
 <script>
 "use strict";
-const $ = s => document.querySelector(s);
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const store = {get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
-               set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }};
-function toast(t) { const el = $("#toast"); el.textContent = t; el.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("show"), 2400); }
+const ls = {get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
+            set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }};
+function toast(t) { const el = $("#toast"); el.textContent = t; el.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("show"), 2300); }
+const ICO = {
+  home: '<path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/>',
+  look: '<circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r="1.3"/><circle cx="12" cy="7.5" r="1.3"/><circle cx="16" cy="10" r="1.3"/><path d="M12 21a3 3 0 0 1 0-6h2"/>',
+  gallery: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 17 5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.6"/>',
+  apps: '<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
+  content: '<path d="M4 6h16M4 12h16M4 18h10"/>',
+  notes: '<path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7M9 7h4"/>',
+  device: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',
+  more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
+  grip: '<circle cx="9" cy="6" r="1.4"/><circle cx="15" cy="6" r="1.4"/><circle cx="9" cy="12" r="1.4"/><circle cx="15" cy="12" r="1.4"/><circle cx="9" cy="18" r="1.4"/><circle cx="15" cy="18" r="1.4"/>'
+};
+ICO.photo = ICO.gallery;
+const svg = (n, fill) => `<svg viewBox="0 0 24 24" fill="${fill ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICO[n]}</svg>`;
+const PAGES = [["home", "Übersicht"], ["look", "Aussehen"], ["gallery", "Galerie"], ["apps", "Startbildschirm"], ["content", "Inhalte"], ["notes", "Notizen"], ["device", "Gerät"]];
+const TABS = [["home", "Übersicht"], ["look", "Aussehen"], ["gallery", "Galerie"], ["apps", "Apps"], ["more", "Mehr"]];
 
-// ───── Verbindung zum CYD
-// Wird die Seite vom CYD selbst geladen, ist das Geraet der Ursprung. Die
-// Android-App setzt window.CYD_HOST (per Netzwerksuche gefunden).
-const servedByDevice = location.protocol.startsWith("http") && !/github\.io$/.test(location.hostname) && location.hostname !== "";
-let host = servedByDevice ? location.host : (window.CYD_HOST || new URLSearchParams(location.search).get("host") || store.get("cydhost", "cyd.local"));
-let dev = null;
+// Farben der Kacheln wie auf dem Geraet
+const TILE = {news:["#ff5e62","#d62850"],weather:["#46a0ff","#285ae6"],browser:["#50c8ff","#286edc"],bahn:["#f05050","#b41e32"],cal:["#ff786e","#dc465a"],
+  clock:["#50dcaa","#14a082"],notes:["#ffd650","#f0a01e"],sport:["#5ac878","#1e8246"],warn:["#ffc446","#f0821e"],fuel:["#ffaa3c","#f06e1e"],war:["#7882a0","#464e6e"],
+  calc:["#969cb4","#5a607c"],photos:["#ff78c8","#c846dc"],dice:["#f06e78","#be325a"],videos:["#ff5a8c","#be2878"],perso:["#ff965a","#dc46a0"],settings:["#828ca5","#505870"],
+  snake:["#5adc6e","#1e9650"],blocks:["#00c8e6","#0078c8"],"2048":["#ffb450","#f07828"],sudoku:["#64c8c8","#288296"],ttt:["#be6eff","#783cdc"],maze:["#6e78ff","#463cc8"],
+  fly:["#78d2ff","#3c8cf0"],quiz:["#ff8c5a","#e6503c"]};
+const ACCENTS = [["#528cff","Blau"],["#8a63ff","Violett"],["#1ec3c8","Türkis"],["#34c878","Grün"],["#ff9a2e","Orange"],["#ff5468","Rot"],["#ff5fb4","Pink"],["#e6be3c","Gold"]];
+const NEWS = ["Top", "Inland", "Ausland", "Wirtschaft", "Sport", "Wissen"];
+const DEF_SC = [["Tagesschau","https://www.tagesschau.de/"],["Wikipedia","https://de.m.wikipedia.org/wiki/Wikipedia:Hauptseite"],["Sportschau","https://www.sportschau.de/"],["WDR","https://www1.wdr.de/nachrichten/index.html"]];
+
+// ───── Verbindung
+// Vom CYD selbst geladen -> das Geraet ist der Ursprung. Die Android-App setzt window.CYD_HOST.
+const servedByDevice = location.protocol.startsWith("http") && !/github\.io$|claude/.test(location.hostname) && location.hostname !== "";
+let host = servedByDevice ? location.host : (window.CYD_HOST || new URLSearchParams(location.search).get("host") || ls.get("cydhost", "cyd.local"));
 const base = () => servedByDevice ? "" : "http://" + host;
-
-async function api(path, data) {
+let dev = null, online = false;
+async function api(path, data, ms) {
   const opt = data ? {method: "POST", headers: {"Content-Type": "application/x-www-form-urlencoded"}, body: new URLSearchParams(data)} : {};
-  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 7000);
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms || 8000);
   try { const r = await fetch(base() + path, {...opt, signal: ctl.signal}); if (!r.ok) throw new Error(r.status); return await r.json(); }
   finally { clearTimeout(t); }
 }
-let appsEdited = false;
 async function refresh() {
-  try {
-    dev = await api("/api/state");
-    $("#dot").className = "dot on"; $("#stxt").textContent = "Verbunden";
-    $("#devname").textContent = (dev.ssid ? "im WLAN " + dev.ssid : "CYD") + " · " + dev.ip;
-    fillDevice(); renderNotes(); if (!appsEdited) loadApps(); renderWallSeg();
-  } catch (e) {
-    $("#dot").className = "dot off"; $("#stxt").textContent = "Offline";
-    $("#connInfo").innerHTML = "Der CYD ist unter <b>" + esc(host) + "</b> nicht erreichbar. Gleiches WLAN? Sonst die IP-Adresse eintragen (steht in den Einstellungen des CYD).";
-    if (!dev) renderNotes();
+  try { dev = await api("/api/state"); online = true; render(); }
+  catch (e) {
+    online = false;
+    $$("[data-dot]").forEach(d => d.className = "dot off"); $$("[data-conn]").forEach(d => d.textContent = "Offline");
+    $("#connInfo").innerHTML = "Der CYD ist unter <b>" + esc(host) + "</b> nicht erreichbar. Gleiches WLAN? Sonst die IP-Adresse eintragen – sie steht in den Einstellungen des CYD.";
+    if (!dev) { renderNotes(); preview(); }
   }
 }
-window.setCydHost = h => { if (!servedByDevice && h) { host = h; store.set("cydhost", h); $("#host").value = h; refresh(); } };
-function setHost() { host = $("#host").value.trim().replace(/^https?:\/\//, "").replace(/\/.*$/, "") || "cyd.local"; store.set("cydhost", host); refresh(); }
-async function setDev(data, msg) {
-  try { await api("/api/set", data); if (msg) toast(msg); await refresh(); } catch (e) { toast("CYD nicht erreichbar"); }
+window.setCydHost = h => { if (!servedByDevice && h) { host = h; ls.set("cydhost", h); $("#hostIn").value = h; refresh(); } };
+function setHost() { host = $("#hostIn").value.trim().replace(/^https?:\/\//, "").replace(/\/.*$/, "") || "cyd.local"; ls.set("cydhost", host); refresh(); }
+async function setDev(data, msg, ms) {
+  try { await api("/api/set", data, ms); if (msg) toast(msg); await refresh(); return true; }
+  catch (e) { toast("CYD nicht erreichbar"); return false; }
 }
 
 // ───── Navigation
-const VIEWS = ["notes", "apps", "wall", "dev"];
-function go(v) {
-  if (!VIEWS.includes(v)) v = "notes";
-  for (const s of VIEWS) $("#v-" + s).classList.toggle("hidden", s !== v);
-  document.querySelectorAll("nav.tabs button").forEach(b => b.classList.toggle("on", b.dataset.v === v));
-  store.set("tab2", v); window.scrollTo(0, 0);
+function buildNav() {
+  $("#sideNav").innerHTML = PAGES.map(([k, l]) => `<button class="nav" data-go="${k}">${svg(k)}${l}</button>`).join("");
+  $("#tabNav").innerHTML = TABS.map(([k, l]) => `<button data-go="${k}">${svg(k)}${l}</button>`).join("");
+  $$("[data-go]").forEach(b => b.onclick = () => b.dataset.go === "more" ? moreSheet() : go(b.dataset.go));
 }
-document.querySelectorAll("nav.tabs button").forEach(b => b.onclick = () => go(b.dataset.v));
+function go(p) {
+  if (!PAGES.find(x => x[0] === p)) p = "home";
+  $$("[data-page]").forEach(s => s.classList.toggle("hidden", s.dataset.page !== p));
+  $$("[data-go]").forEach(b => b.classList.toggle("on", b.dataset.go === p || (b.dataset.go === "more" && ["content", "notes", "device"].includes(p))));
+  ls.set("page", p); window.scrollTo(0, 0); closeSheet(); preview();
+}
+function moreSheet() {
+  const el = document.createElement("div"); el.className = "sheet"; el.id = "sheet";
+  el.innerHTML = `<div class="in"><div class="grab"></div>${PAGES.slice(4).map(([k, l]) => `<button class="nav" data-s="${k}">${svg(k)}${l}</button>`).join("")}</div>`;
+  el.onclick = e => { const b = e.target.closest("[data-s]"); if (b) go(b.dataset.s); else if (e.target === el) closeSheet(); };
+  document.body.appendChild(el);
+}
+function closeSheet() { const s = $("#sheet"); if (s) s.remove(); }
 
-// ───── Notizen
-function renderNotes() {
-  const box = $("#noteList");
-  if (!dev) { box.innerHTML = "<div class='card empty'>Verbinde dich mit dem CYD, um die Notizen zu sehen.</div>"; return; }
-  const n = dev.notes || [];
-  if (!n.length) { box.innerHTML = "<div class='card empty'>Noch keine Notizen.</div>"; return; }
-  const cols = ["#5b93ff", "#ffb13a", "#38d47d", "#ff5a67", "#8c6bff"];
-  box.innerHTML = n.map((x, i) => `<div class="card" style="border-left:4px solid ${cols[x.c % 5] || cols[0]}">
-      <textarea id="note${i}">${esc(x.t)}</textarea>
-      <div class="row" style="margin-top:8px"><button class="small" onclick="saveNote(${i})">Speichern</button>
-      <button class="danger small" onclick="delNote(${i})">Löschen</button></div></div>`).join("");
+// ───── Gesamte Anzeige
+function setAccentCss(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  document.documentElement.style.setProperty("--acc", hex);
+  document.documentElement.style.setProperty("--acc-rgb", `${n >> 16 & 255},${n >> 8 & 255},${n & 255}`);
 }
-async function addNote() {
-  const t = $("#newNote").value.trim(); if (!t) return;
-  try { await api("/api/note", {i: -1, t}); $("#newNote").value = ""; toast("Notiz gespeichert"); refresh(); } catch (e) { toast("CYD nicht erreichbar"); }
+const focused = el => document.activeElement === el;
+function render() {
+  $$("[data-dot]").forEach(d => d.className = "dot on");
+  $$("[data-conn]").forEach(d => d.textContent = dev.ssid ? "Verbunden · " + dev.ssid : "Verbunden");
+  $("#connInfo").innerHTML = "Verbunden mit <b>" + esc(host) + "</b>";
+  if (dev.accent) setAccentCss(dev.accent);
+  $$("[data-k]").forEach(el => {
+    const v = dev[el.dataset.k]; if (v === undefined || focused(el)) return;
+    if (el.type === "checkbox") el.checked = !!v; else el.value = v;
+  });
+  if (!focused($("#nameIn"))) $("#nameIn").value = dev.name || "";
+  if (!focused($("#nFrom"))) $("#nFrom").value = hm(dev.nightFrom);
+  if (!focused($("#nTo"))) $("#nTo").value = hm(dev.nightTo);
+  if (!focused($("#rbIn"))) $("#rbIn").value = dev.rbhost || "";
+  $("#cityIn").placeholder = dev.city ? "Aktuell: " + dev.city : "z. B. Jülich";
+  $("#keyIn").placeholder = dev.tkkey ? "••••••• gespeichert – zum Ändern neu eingeben" : "Schlüssel hier einfügen";
+  $("#hello").textContent = dev.name ? "Hallo, " + dev.name : "Übersicht";
+  segOn("#dimSeg", dev.wallDim); segOn("#rotSeg", dev.rot);
+  renderSwatches(); renderWalls(); renderTileStyles(); renderGallery(); renderNotes(); renderContent();
+  if (!appsDirty) loadApps();
+  const ph = (dev.photos || []).filter(Boolean).length, vis = visibleApps();
+  $("#stWifi").textContent = dev.rssi + " dBm"; $("#stHeap").textContent = Math.round(dev.heap / 1024) + " KB";
+  $("#stPhotos").textContent = ph + " / 10"; $("#stApps").textContent = vis.length;
+  $("#pvName").textContent = dev.ip || "CYD"; $("#pvVer").textContent = "Version " + dev.version;
+  $("#galSum").textContent = ph ? ph + " von 10 Plätzen belegt." : "Noch keine eigenen Fotos – lade bis zu 10 hoch.";
+  $("#appSum").textContent = vis.length + " Apps auf dem Startbildschirm.";
+  const nn = (dev.notes || []).length;
+  $("#noteSum").textContent = nn ? nn + (nn > 1 ? " Notizen" : " Notiz") + " auf dem Gerät." : "Noch keine Notizen.";
+  $("#devInfo").innerHTML = [["Version", dev.version], ["WLAN", (dev.ssid || "–") + " (" + dev.rssi + " dBm)"], ["IP-Adresse", dev.ip], ["Freier Speicher", Math.round(dev.heap / 1024) + " KB"]]
+    .map(([a, b]) => `<div class="set"><div class="t"><b>${a}</b></div><div>${esc(b)}</div></div>`).join("");
+  loadWallImage(); preview();
 }
-async function saveNote(i) { try { await api("/api/note", {i, t: $("#note" + i).value}); toast("Gespeichert"); refresh(); } catch (e) { toast("CYD nicht erreichbar"); } }
-async function delNote(i) { if (!confirm("Notiz löschen?")) return; try { await api("/api/note", {i, del: 1}); toast("Gelöscht"); refresh(); } catch (e) { toast("CYD nicht erreichbar"); } }
+const hm = m => String(Math.floor((m || 0) / 60)).padStart(2, "0") + ":" + String((m || 0) % 60).padStart(2, "0");
+const toMin = s => { const [h, m] = (s || "0:0").split(":").map(Number); return h * 60 + m; };
+function segOn(sel, v) { $$(sel + " button").forEach(b => b.classList.toggle("on", String(v) === b.dataset.v)); }
 
-// ───── Apps zusammenstellen
-let apps = [];  // [{k,l,on}]
+// einfache Regler/Schalter mit data-k
+$$("[data-k]").forEach(el => el.onchange = () => {
+  const k = el.dataset.k, v = el.type === "checkbox" ? (el.checked ? 1 : 0) : el.value;
+  if (dev) dev[k] = +v;
+  preview();
+  setDev({[k]: v}, k === "nightOn" ? (+v ? "Nachtmodus an" : "Nachtmodus aus") : "Gespeichert");
+});
+$$("input[type=range][data-k]").forEach(el => el.oninput = () => $$(`[data-k=${el.dataset.k}]`).forEach(o => { if (o !== el) o.value = el.value; }));
+$("#dimSeg").onclick = e => { const b = e.target.closest("button"); if (b && dev) { dev.wallDim = +b.dataset.v; segOn("#dimSeg", dev.wallDim); preview(); setDev({wallDim: b.dataset.v}, "Gespeichert"); } };
+$("#rotSeg").onclick = e => { const b = e.target.closest("button"); if (b) setDev({rot: b.dataset.v}, "Ausrichtung geändert"); };
+$("#nFrom").onchange = $("#nTo").onchange = () => setDev({nightFrom: toMin($("#nFrom").value), nightTo: toMin($("#nTo").value)}, "Zeitraum gespeichert");
+function saveName() { const n = $("#nameIn").value.trim(); $("#nameIn").blur(); setDev(n ? {name: n, greet: 1} : {name: ""}, "Name gespeichert"); }
+function saveKey() { const k = $("#keyIn").value.trim(); if (k.length < 20) return toast("Schlüssel unvollständig"); $("#keyIn").value = ""; setDev({key: k}, "Schlüssel gespeichert"); }
+function saveRb() { $("#rbIn").blur(); setDev({rbhost: $("#rbIn").value.trim()}, "Gespeichert"); }
+async function restart() { if (!confirm("CYD jetzt neu starten?")) return; try { await api("/api/restart", {x: 1}); } catch (e) {} toast("Startet neu …"); setTimeout(refresh, 6000); }
+
+// ───── Akzentfarbe
+function renderSwatches() {
+  const cur = (dev && dev.accent || "#528cff").toLowerCase(), known = ACCENTS.some(a => a[0] === cur);
+  $("#swatches").innerHTML = ACCENTS.map(([c, n]) => `<button class="sw ${c === cur ? "on" : ""}" style="background:${c}" title="${n}" aria-label="${n}" data-c="${c}"></button>`).join("") +
+    `<label class="sw custom ${known ? "" : "on"}" title="Eigene Farbe"><input type="color" id="accPick" value="${cur}"></label>`;
+  $$("#swatches [data-c]").forEach(b => b.onclick = () => setAccent(b.dataset.c));
+  $("#accPick").onchange = e => setAccent(e.target.value);
+}
+function setAccent(c) { if (dev) dev.accent = c; setAccentCss(c); renderSwatches(); renderTileStyles(); preview(); setDev({accent: c}, "Akzentfarbe gespeichert"); }
+
+// ───── Hintergrund
+const photoUrl = (i, v) => `${base()}/api/photo?i=${i}&v=${v}`;
+function renderWalls() {
+  if (!dev) return;
+  const opts = [[0, "Aus", "linear-gradient(#16203a,#0a0e1a)"], [1, "Katze", "linear-gradient(135deg,#d8a86a,#6b4a2c)"], [3, "Farbverlauf", `linear-gradient(${dev.accent || "#528cff"},#0a0e1a)`]];
+  let h = opts.map(([w, n, bg]) => `<button class="wopt ${dev.wall === w ? "on" : ""}" data-w="${w}"><div class="th" style="background:${bg}">${w === 1 ? "🐈" : ""}</div><div class="nm">${n}</div></button>`).join("");
+  (dev.photos || []).forEach((len, i) => {
+    if (!len) return;
+    h += `<button class="wopt ${dev.wall === 2 && dev.wallSrc === i ? "on" : ""}" data-p="${i}"><div class="th" style="background-image:url('${photoUrl(i, len)}')"></div><div class="nm">Foto ${i + 1}</div></button>`;
+  });
+  if (dev.wallCustom && dev.wallSrc < 0) h += `<button class="wopt ${dev.wall === 2 ? "on" : ""}" data-w="2"><div class="th" style="background:#223">Hochgeladen</div><div class="nm">Eigenes Bild</div></button>`;
+  h += `<button class="wopt" data-add="1"><div class="th">＋ Foto hochladen</div><div class="nm">Zur Galerie</div></button>`;
+  $("#walls").innerHTML = h;
+  $$("#walls [data-w]").forEach(b => b.onclick = () => { dev.wall = +b.dataset.w; renderWalls(); preview(); setDev({wall: b.dataset.w}, "Hintergrund geändert"); });
+  $$("#walls [data-p]").forEach(b => b.onclick = () => wallFromPhoto(+b.dataset.p));
+  $("#walls [data-add]").onclick = () => go("gallery");
+}
+async function wallFromPhoto(i) {
+  toast("Hintergrund wird erstellt …");
+  if (await setDev({wallPhoto: i}, "Als Hintergrund gesetzt", 20000)) { wallImgKey = ""; loadWallImage(); }
+}
+
+// ───── Kachelstil
+function shade(hex, f) { const n = parseInt(hex.slice(1), 16); return `rgb(${(n >> 16 & 255) * f | 0},${(n >> 8 & 255) * f | 0},${(n & 255) * f | 0})`; }
+function renderTileStyles() {
+  const acc = dev && dev.accent || "#528cff", s = dev ? dev.tileStyle : 0;
+  const L = [["Farbig", "background:linear-gradient(135deg,#46a0ff,#285ae6)"], ["Akzent", `background:linear-gradient(135deg,${acc},${shade(acc, .7)})`], ["Glas", "background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.3)"]];
+  $("#tileStyles").innerHTML = L.map(([n, st], i) => `<button class="tstyle ${s === i ? "on" : ""}" data-v="${i}"><div class="ic" style="${st}"></div>${n}</button>`).join("");
+  $$("#tileStyles button").forEach(b => b.onclick = () => { if (!dev) return; dev.tileStyle = +b.dataset.v; renderTileStyles(); preview(); setDev({tileStyle: b.dataset.v}, "Kachelstil gespeichert"); });
+}
+
+// ───── Galerie
+let uploading = false, nextSlot = -1;
+function renderGallery() {
+  if (!dev) return;
+  const ph = dev.photos || [];
+  let h = "";
+  for (let i = 0; i < 10; i++) {
+    if (ph[i]) {
+      const isW = dev.wall === 2 && dev.wallSrc === i;
+      h += `<div class="ph"><div class="im" style="background-image:url('${photoUrl(i, ph[i])}')"></div>${isW ? '<span class="tag">Hintergrund</span>' : ""}
+        <div class="bar2"><button class="btn sm ${isW ? "ghost" : ""}" data-wall="${i}" ${isW ? "disabled" : ""}>Als Hintergrund</button><button class="btn danger sm" data-del="${i}" title="Löschen" aria-label="Löschen">✕</button></div></div>`;
+    } else h += `<div class="ph empty" data-slot="${i}"><div class="im">${svg("photo")}</div><div class="bar2 small muted" style="justify-content:center;padding:12px">Platz ${i + 1} frei</div></div>`;
+  }
+  $("#gallery").innerHTML = h;
+  $$("#gallery [data-wall]").forEach(b => b.onclick = () => wallFromPhoto(+b.dataset.wall));
+  $$("#gallery [data-del]").forEach(b => b.onclick = () => delPhoto(+b.dataset.del));
+  $$("#gallery [data-slot]").forEach(b => b.onclick = () => { nextSlot = +b.dataset.slot; $("#photoFile").click(); });
+}
+const drop = $("#drop");
+drop.onclick = () => { nextSlot = -1; $("#photoFile").click(); };
+drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); };
+drop.ondragleave = () => drop.classList.remove("over");
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove("over"); uploadFiles([...e.dataTransfer.files]); };
+$("#photoFile").onchange = e => { uploadFiles([...e.target.files]); e.target.value = ""; };
+function loadImg(f) { return new Promise((res, rej) => { const img = new Image(); img.onload = () => res(img); img.onerror = rej; img.src = URL.createObjectURL(f); }); }
+async function toJpeg(img) {
+  const cv = document.createElement("canvas"); cv.width = 320; cv.height = 240;
+  const c = cv.getContext("2d"), s = Math.max(320 / img.width, 240 / img.height), w = img.width * s, h = img.height * s;
+  c.imageSmoothingQuality = "high"; c.drawImage(img, (320 - w) / 2, (240 - h) / 2, w, h);
+  for (let q = .9; q > .3; q -= .1) {
+    const b = await new Promise(r => cv.toBlob(r, "image/jpeg", q));
+    if (b && b.size < 56000) return b;
+  }
+  throw new Error("zu groß");
+}
+function freeSlots() { const ph = dev ? dev.photos || [] : [], out = []; for (let i = 0; i < 10; i++) if (!ph[i]) out.push(i); return out; }
+async function uploadFiles(files) {
+  files = files.filter(f => f.type.startsWith("image/"));
+  if (!files.length || uploading) return;
+  if (!online) return toast("CYD nicht erreichbar");
+  let slots = freeSlots();
+  if (nextSlot >= 0) slots = [nextSlot, ...slots.filter(s => s !== nextSlot)];
+  if (!slots.length) return toast("Alle 10 Plätze belegt – erst ein Foto löschen");
+  if (files.length > slots.length) { toast(`Nur ${slots.length} Platz frei – die ersten werden geladen`); files = files.slice(0, slots.length); }
+  uploading = true; const bar = $("#upProg"), fill = bar.firstElementChild; bar.classList.remove("hidden");
+  let ok = 0;
+  for (let k = 0; k < files.length; k++) {
+    try {
+      const blob = await toJpeg(await loadImg(files[k]));
+      await sendPhoto(slots[k], blob, p => fill.style.width = ((k + p) / files.length * 100) + "%");
+      ok++;
+    } catch (e) { toast("Foto " + (k + 1) + " ging nicht"); }
+  }
+  fill.style.width = "100%";
+  setTimeout(() => { bar.classList.add("hidden"); fill.style.width = "0"; }, 600);
+  uploading = false; nextSlot = -1;
+  if (ok) toast(ok === 1 ? "Foto hochgeladen" : ok + " Fotos hochgeladen");
+  refresh();
+}
+function sendPhoto(i, blob, prog) {
+  return new Promise((res, rej) => {
+    const fd = new FormData(); fd.append("f", blob, "foto.jpg");
+    const x = new XMLHttpRequest(); x.open("POST", base() + "/api/photo?i=" + i);
+    x.upload.onprogress = e => e.lengthComputable && prog(e.loaded / e.total);
+    x.onload = () => x.status === 200 ? res() : rej(new Error(x.status));
+    x.onerror = () => rej(new Error("net")); x.send(fd);
+  });
+}
+async function delPhoto(i) {
+  if (!confirm("Foto " + (i + 1) + " löschen?")) return;
+  try { await api("/api/photo?i=" + i + "&del=1", {i, del: 1}); toast("Gelöscht"); refresh(); } catch (e) { toast("CYD nicht erreichbar"); }
+}
+
+// ───── Apps (Ziehen zum Sortieren)
+let apps = [], appsDirty = false, saveT = 0;
 function loadApps() {
   if (!dev || !dev.tiles) return;
-  const chosen = (dev.apps || "").split(",").filter(Boolean);
-  const all = dev.tiles;
+  const chosen = (dev.apps || "").split(",").filter(Boolean), all = dev.tiles;
   if (!chosen.length) apps = all.map(t => ({...t, on: true}));
   else {
     apps = chosen.map(k => all.find(t => t.k === k)).filter(Boolean).map(t => ({...t, on: true}));
@@ -291,102 +576,159 @@ function loadApps() {
   }
   renderApps();
 }
+const visibleApps = () => apps.length ? apps.filter(a => a.on || a.k === "settings") : (dev && dev.tiles ? dev.tiles : []);
+function tileBg(k) { const c = TILE[k] || ["#828ca5", "#505870"]; return `linear-gradient(135deg,${c[0]},${c[1]})`; }
 function renderApps() {
   if (!apps.length) return;
-  $("#appList").innerHTML = apps.map((a, i) => `<div class="app ${a.on ? "" : "off"}">
-      <label class="switch"><input type="checkbox" ${a.on ? "checked" : ""} ${a.k === "settings" ? "disabled" : ""} onchange="toggleApp(${i}, this.checked)"><span></span></label>
-      <div class="n">${esc(a.l)}</div>
-      <button class="mv" onclick="moveApp(${i},-1)" ${i ? "" : "disabled"}>▲</button>
-      <button class="mv" onclick="moveApp(${i},1)" ${i < apps.length - 1 ? "" : "disabled"}>▼</button></div>`).join("");
+  let n = 0;
+  $("#appList").innerHTML = apps.map((a, i) => { const on = a.on || a.k === "settings"; return `<li class="${on ? "" : "off"}" data-i="${i}">
+      <span class="h" title="Ziehen zum Sortieren">${svg("grip", true)}</span><span class="ic" style="background:${tileBg(a.k)}">${esc(a.l[0])}</span><span class="n">${esc(a.l)}</span>
+      <span class="pos">${on ? "#" + (++n) : ""}</span>
+      <label class="switch"><input type="checkbox" ${on ? "checked" : ""} ${a.k === "settings" ? "disabled" : ""} data-t="${i}"><span></span></label></li>`; }).join("");
+  $("#appCount").textContent = n + " von " + apps.length + " sichtbar";
+  $$("#appList [data-t]").forEach(c => c.onchange = () => { apps[+c.dataset.t].on = c.checked; renderApps(); queueSave(); });
+  $$("#appList .h").forEach(h => h.onpointerdown = startDrag);
 }
-function toggleApp(i, on) { apps[i].on = on; appsEdited = true; renderApps(); }
-function moveApp(i, d) { const j = i + d; if (j < 0 || j >= apps.length) return; [apps[i], apps[j]] = [apps[j], apps[i]]; appsEdited = true; renderApps(); }
-async function saveApps() {
-  const list = apps.filter(a => a.on || a.k === "settings").map(a => a.k).join(",");
-  appsEdited = false; await setDev({apps: list}, "Startbildschirm gespeichert");
+function startDrag(e) {
+  e.preventDefault();
+  const li = e.target.closest("li"), from = +li.dataset.i, y0 = e.clientY, h = li.getBoundingClientRect().height + 8;
+  let to = from;
+  li.classList.add("drag");
+  const rows = $$("#appList li");
+  const move = ev => {
+    const dy = ev.clientY - y0; li.style.transform = `translateY(${dy}px)`;
+    to = Math.max(0, Math.min(apps.length - 1, from + Math.round(dy / h)));
+    rows.forEach((o, j) => { if (o === li) return; let s = 0;
+      if (from < to && j > from && j <= to) s = -h; else if (from > to && j < from && j >= to) s = h;
+      o.style.transition = "transform .15s"; o.style.transform = s ? `translateY(${s}px)` : ""; });
+  };
+  const up = () => {
+    window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", up);
+    if (to !== from) { const [a] = apps.splice(from, 1); apps.splice(to, 0, a); queueSave(); }
+    renderApps(); preview();
+  };
+  window.addEventListener("pointermove", move); window.addEventListener("pointerup", up); window.addEventListener("pointercancel", up);
 }
-function resetApps() { if (!dev) return; apps = dev.tiles.map(t => ({...t, on: true})); appsEdited = true; renderApps(); }
+function queueSave() { appsDirty = true; preview(); clearTimeout(saveT); saveT = setTimeout(saveApps, 700); }
+async function saveApps() { const list = visibleApps().map(a => a.k).join(","); if (dev) dev.apps = list; appsDirty = false; await setDev({apps: list}, "Startbildschirm gespeichert"); }
+function resetApps() { if (!dev) return; apps = dev.tiles.map(t => ({...t, on: true})); renderApps(); queueSave(); }
 
-// ───── Hintergrundbild
-function renderWallSeg() {
-  document.querySelectorAll("#wallseg button").forEach(b => {
-    b.classList.toggle("on", dev && String(dev.wall) === b.dataset.w);
-    if (b.dataset.w === "2") b.disabled = !(dev && dev.wallCustom);
-  });
-}
-document.querySelectorAll("#wallseg button").forEach(b => b.onclick = () => setDev({wall: b.dataset.w}, "Hintergrund geändert"));
-let wallImg = null;
-function drawCover(cv, img, dim) {
-  const c = cv.getContext("2d"), W = cv.width, H = cv.height;
-  const s = Math.max(W / img.width, H / img.height), w = img.width * s, h = img.height * s;
-  c.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
-  if (dim > 0) { c.fillStyle = `rgba(0,0,0,${dim / 100})`; c.fillRect(0, 0, W, H); }
-}
-function preview() {
-  if (!wallImg) return;
-  const d = +$("#wallDim").value;
-  drawCover($("#cvL"), wallImg, d); drawCover($("#cvP"), wallImg, d);
-  $("#wallBtn").disabled = false;
-}
-$("#wallFile").onchange = e => {
-  const f = e.target.files[0]; if (!f) return;
-  const img = new Image();
-  img.onload = () => { wallImg = img; preview(); };
-  img.onerror = () => toast("Bild konnte nicht gelesen werden");
-  img.src = URL.createObjectURL(f);
-};
-$("#wallDim").oninput = preview;
-function rgb565(cv) {
-  const d = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data, out = new Uint16Array(cv.width * cv.height);
-  for (let i = 0, p = 0; i < out.length; i++, p += 4) out[i] = ((d[p] >> 3) << 11) | ((d[p + 1] >> 2) << 5) | (d[p + 2] >> 3);
-  return new Blob([out.buffer], {type: "application/octet-stream"});
-}
-function sendWall(o, blob, from, to) {
-  return new Promise((res, rej) => {
-    const fd = new FormData(); fd.append("f", blob, o ? "hoch.bin" : "quer.bin");
-    const x = new XMLHttpRequest();
-    x.open("POST", base() + "/api/wall?o=" + o);
-    x.upload.onprogress = e => { if (e.lengthComputable) $("#wallBar").style.width = (from + (to - from) * e.loaded / e.total) + "%"; };
-    x.onload = () => x.status === 200 ? res() : rej(new Error(x.status));
-    x.onerror = () => rej(new Error("net"));
-    x.send(fd);
-  });
-}
-async function uploadWall() {
-  if (!wallImg) return;
-  $("#wallBtn").disabled = true; $("#wallBar").style.width = "0";
-  try {
-    await sendWall(1, rgb565($("#cvP")), 0, 50);
-    await sendWall(0, rgb565($("#cvL")), 50, 100);
-    toast("Hintergrund gespeichert"); refresh();
-  } catch (e) { toast("Hochladen fehlgeschlagen"); }
-  $("#wallBtn").disabled = false;
-}
-
-// ───── Geraet
-function fillDevice() {
+// ───── Inhalte
+function renderContent() {
   if (!dev) return;
-  $("#sBright").value = dev.bright; $("#sRot").value = dev.rot;
-  $("#sSaver").value = dev.saver; $("#sSound").checked = !!dev.sound;
-  $("#sKey").value = ""; $("#sKey").placeholder = dev.tkkey ? "••• gespeichert – zum Ändern neu eingeben" : "Schlüssel hier einfügen";
-  $("#connInfo").innerHTML = "Verbunden mit <b>" + esc(host) + "</b>";
-  $("#devInfo").innerHTML = `<div class="set"><div class="t"><div>Version</div></div><div>${esc(dev.version)}</div></div>
-    <div class="set"><div class="t"><div>WLAN</div></div><div>${esc(dev.ssid)} (${dev.rssi} dBm)</div></div>
-    <div class="set"><div class="t"><div>IP-Adresse</div></div><div>${esc(dev.ip)}</div></div>
-    <div class="set"><div class="t"><div>Freier Speicher</div></div><div>${Math.round(dev.heap / 1024)} KB</div></div>`;
+  $("#newsSeg").innerHTML = NEWS.map((n, i) => `<button data-v="${i}" class="${dev.newsTab === i ? "on" : ""}">${n}</button>`).join("");
+  $$("#newsSeg button").forEach(b => b.onclick = () => setDev({newsTab: b.dataset.v}, "Startrubrik: " + NEWS[b.dataset.v]));
+  const st = (dev.bstn || "").split(";").filter(Boolean), co = (dev.bcon || "").split(";").filter(Boolean);
+  $("#stnChips").innerHTML = st.map((s, i) => `<span class="chip">${esc(s)}<button data-ds="${i}" aria-label="Entfernen">×</button></span>`).join("") || '<span class="small muted">Keine Haltestellen.</span>';
+  $("#conChips").innerHTML = co.map((s, i) => `<span class="chip">${esc(s.replace(">", " → "))}<button data-dc="${i}" aria-label="Entfernen">×</button></span>`).join("") || '<span class="small muted">Keine Verbindungen.</span>';
+  $$("[data-ds]").forEach(b => b.onclick = () => { st.splice(+b.dataset.ds, 1); setDev({bstn: st.join(";")}, "Entfernt"); });
+  $$("[data-dc]").forEach(b => b.onclick = () => { co.splice(+b.dataset.dc, 1); setDev({bcon: co.join(";")}, "Entfernt"); });
+  if (!$("#scList").contains(document.activeElement)) {
+    const sc = (dev.shortcuts || "").split(";").map(x => x.split("|")).filter(x => x.length === 2);
+    $("#scList").innerHTML = [0, 1, 2, 3].map(i => { const v = sc[i] || DEF_SC[i];
+      return `<div class="sc"><input type="text" maxlength="16" value="${esc(v[0])}" data-scn="${i}" placeholder="Name"><input type="text" value="${esc(v[1])}" data-scu="${i}" placeholder="Adresse"></div>`; }).join("");
+  }
 }
-$("#sBright").onchange = e => setDev({bright: e.target.value});
-$("#sRot").onchange = e => setDev({rot: e.target.value}, "Ausrichtung geändert");
-$("#sSaver").onchange = e => setDev({saver: e.target.value});
-$("#sSound").onchange = e => setDev({sound: e.target.checked ? 1 : 0});
-function saveKey() { const k = $("#sKey").value.trim(); if (k.length < 20) return toast("Schlüssel unvollständig"); setDev({key: k}, "Schlüssel gespeichert"); }
+function addStation() {
+  const v = $("#stnIn").value.trim().replace(/[;>|]/g, ""); if (!v || !dev) return;
+  const st = (dev.bstn || "").split(";").filter(Boolean); if (st.length >= 4) return toast("Höchstens 4 Haltestellen");
+  st.push(v); $("#stnIn").value = ""; setDev({bstn: st.join(";")}, "Haltestelle hinzugefügt");
+}
+function addCon() {
+  const a = $("#conA").value.trim().replace(/[;>|]/g, ""), b = $("#conB").value.trim().replace(/[;>|]/g, ""); if (!a || !b || !dev) return;
+  const co = (dev.bcon || "").split(";").filter(Boolean); if (co.length >= 4) return toast("Höchstens 4 Verbindungen");
+  co.push(a + ">" + b); $("#conA").value = $("#conB").value = ""; setDev({bcon: co.join(";")}, "Verbindung hinzugefügt");
+}
+function saveShortcuts() {
+  const v = [0, 1, 2, 3].map(i => { const n = $(`[data-scn="${i}"]`).value.trim().replace(/[|;]/g, "") || DEF_SC[i][0];
+    let u = $(`[data-scu="${i}"]`).value.trim().replace(/[|;]/g, "") || DEF_SC[i][1]; if (!/^https?:\/\//.test(u)) u = "https://" + u; return n + "|" + u; });
+  document.activeElement.blur && document.activeElement.blur();
+  setDev({shortcuts: v.join(";")}, "Schnellwahl gespeichert");
+}
+async function saveCity() {
+  const c = $("#cityIn").value.trim(); if (!c) return;
+  try { const r = await api("/api/city", {city: c}, 15000); if (r.ok) { toast("Ort: " + r.name); $("#cityIn").value = ""; refresh(); } else toast("Ort nicht gefunden"); }
+  catch (e) { toast("CYD nicht erreichbar"); }
+}
+
+// ───── Notizen
+function renderNotes() {
+  const box = $("#noteList");
+  if (!dev) { box.innerHTML = "<div class='card muted'>Verbinde dich mit dem CYD, um die Notizen zu sehen.</div>"; return; }
+  if (box.contains(document.activeElement)) return;
+  const n = dev.notes || [], cols = ["#5b93ff", "#ffb13a", "#38d47d", "#ff5a67", "#8c6bff"];
+  box.innerHTML = n.length ? n.map((x, i) => `<div class="note" style="border-left-color:${cols[x.c % 5] || cols[0]}"><textarea id="note${i}">${esc(x.t)}</textarea>
+      <div class="row" style="margin-top:6px"><button class="btn sm" onclick="saveNote(${i})">Speichern</button><button class="btn danger sm" onclick="delNote(${i})">Löschen</button></div></div>`).join("")
+    : "<div class='card muted'>Noch keine Notizen.</div>";
+}
+async function addNote() { const t = $("#newNote").value.trim(); if (!t) return; try { await api("/api/note", {i: -1, t}); $("#newNote").value = ""; toast("Notiz gespeichert"); refresh(); } catch (e) { toast("CYD nicht erreichbar"); } }
+async function saveNote(i) { try { await api("/api/note", {i, t: $("#note" + i).value}); toast("Gespeichert"); document.activeElement.blur(); refresh(); } catch (e) { toast("CYD nicht erreichbar"); } }
+async function delNote(i) { if (!confirm("Notiz löschen?")) return; try { await api("/api/note", {i, del: 1}); toast("Gelöscht"); refresh(); } catch (e) { toast("CYD nicht erreichbar"); } }
+
+// ───── Live-Vorschau (zeichnet den Startbildschirm des CYD nach)
+let wallImg = null, wallImgKey = "";
+function loadWallImage() {
+  if (!dev || dev.wall !== 2) return;
+  const key = dev.wallSrc + ":" + (dev.photos || []).join(",");
+  if (key === wallImgKey) return; wallImgKey = key;
+  if (dev.wallSrc >= 0) { const im = new Image(); im.onload = () => { wallImg = im; preview(); }; im.src = photoUrl(dev.wallSrc, Date.now()); return; }
+  fetch(base() + "/api/wall?o=0").then(r => r.ok ? r.arrayBuffer() : null).then(b => {
+    if (!b || b.byteLength !== 153600) return;
+    const px = new Uint16Array(b), cv = document.createElement("canvas"); cv.width = 320; cv.height = 240;
+    const c = cv.getContext("2d"), id = c.createImageData(320, 240);
+    for (let i = 0; i < px.length; i++) { const v = px[i]; id.data[i * 4] = (v >> 11) << 3; id.data[i * 4 + 1] = ((v >> 5) & 63) << 2; id.data[i * 4 + 2] = (v & 31) << 3; id.data[i * 4 + 3] = 255; }
+    c.putImageData(id, 0, 0); wallImg = cv; preview();
+  }).catch(() => {});
+}
+function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+function preview() {
+  for (const cv of $$("[data-preview]")) {
+    if (!cv.offsetParent) continue;
+    const c = cv.getContext("2d"); c.setTransform(2, 0, 0, 2, 0, 0); c.textBaseline = "top";
+    const d = dev || {wall: 1, wallDim: 0, accent: "#528cff", tileStyle: 0}, acc = d.accent || "#528cff";
+    if (d.wall === 2 && wallImg) c.drawImage(wallImg, 0, 0, 320, 240);
+    else {
+      const g = c.createLinearGradient(0, 0, 0, 240);
+      if (d.wall === 3) { g.addColorStop(0, shade(acc, .66)); g.addColorStop(.5, shade(acc, .3)); g.addColorStop(1, "#0a0e1a"); }
+      else if (d.wall === 1) { g.addColorStop(0, "#8a6a4a"); g.addColorStop(.55, "#4a3a2c"); g.addColorStop(1, "#1d1712"); }
+      else { g.addColorStop(0, "#16203a"); g.addColorStop(1, "#0a0e1a"); }
+      c.fillStyle = g; c.fillRect(0, 0, 320, 240);
+      if (d.wall === 1) { c.font = "90px serif"; c.globalAlpha = .3; c.fillText("🐈", 170, 120); c.globalAlpha = 1; }
+    }
+    if (d.wallDim) { c.fillStyle = `rgba(0,0,0,${[0, .25, .45, .6][d.wallDim]})`; c.fillRect(0, 0, 320, 240); }
+    const now = new Date(), WD = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"], MO = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
+    c.shadowColor = "rgba(0,0,0,.6)"; c.shadowOffsetY = 1; c.shadowBlur = 2;
+    c.fillStyle = "#fff"; c.font = "600 38px system-ui,sans-serif";
+    c.fillText(String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0"), 16, 4);
+    let line = `${WD[now.getDay()]}, ${now.getDate()}. ${MO[now.getMonth()]}`;
+    if (d.greet) { const h = now.getHours(); line = (h < 5 ? "Gute Nacht" : h < 11 ? "Guten Morgen" : h < 14 ? "Mahlzeit" : h < 18 ? "Guten Tag" : h < 22 ? "Guten Abend" : "Gute Nacht") + (d.name ? ", " + d.name : ""); }
+    c.font = "11px system-ui,sans-serif"; c.fillStyle = "#dce4f5"; c.fillText(line, 18, 45);
+    c.shadowColor = "transparent"; c.shadowOffsetY = 0;
+    const list = visibleApps();
+    list.slice(0, 8).forEach((a, i) => {
+      const cx = (i % 4) * 80 + 40, y = 66 + Math.floor(i / 4) * 76, x = cx - 24, s = 48;
+      c.fillStyle = "rgba(0,0,0,.35)"; rr(c, x + 1, y + 5, s, s, 14); c.fill();
+      if (d.tileStyle === 2) { c.fillStyle = "rgba(16,22,40,.66)"; rr(c, x, y + 2, s, s, 14); c.fill(); c.strokeStyle = "rgba(255,255,255,.28)"; c.lineWidth = 1; c.stroke(); }
+      else { const col = d.tileStyle === 1 ? [acc, shade(acc, .7)] : (TILE[a.k] || ["#828ca5", "#505870"]); const g = c.createLinearGradient(x, y, x + s, y + s); g.addColorStop(0, col[0]); g.addColorStop(1, col[1]); c.fillStyle = g; rr(c, x, y + 2, s, s, 14); c.fill(); }
+      c.textAlign = "center"; c.fillStyle = d.tileStyle === 2 ? (TILE[a.k] || ["#ccc"])[0] : "#fff"; c.font = "700 20px system-ui,sans-serif";
+      c.fillText(a.l[0], cx, y + 15);
+      c.font = "10px system-ui,sans-serif"; c.fillStyle = "#fff"; c.shadowColor = "rgba(0,0,0,.8)"; c.shadowBlur = 2;
+      c.fillText(a.l.length > 13 ? a.l.slice(0, 12) + "…" : a.l, cx, y + 55); c.shadowColor = "transparent"; c.textAlign = "left";
+    });
+    const pages = Math.max(1, Math.ceil(list.length / 8)), tw = pages * 9 + 12;
+    for (let p = 0, x = 160 - tw / 2; p < pages; p++) { c.fillStyle = p ? "rgba(255,255,255,.4)" : "#fff"; rr(c, x, 227, p ? 6 : 18, 6, 3); c.fill(); x += p ? 9 : 21; }
+  }
+}
 
 // ───── Start
-$("#host").value = host;
+buildNav();
+$("#hostIn").value = host;
 if (servedByDevice) $("#connCard").classList.add("hidden");
-go(store.get("tab2", "notes"));
+go(ls.get("page", "home"));
 refresh();
-setInterval(() => { if (!document.hidden) refresh(); }, 30000);
+setInterval(() => { if (!document.hidden && !uploading && !appsDirty) refresh(); }, 30000);
+setInterval(preview, 30000);
+window.addEventListener("resize", preview);
 </script>
 </body>
 </html>

@@ -1,0 +1,56 @@
+wifi 1
+frames 3
+photo 0 host/fixtures/user1.jpg
+photo 3 host/fixtures/user2.jpg
+go perso
+frames 3
+shot pe_main
+drag 160 200 160 60 8
+frames 10
+shot pe_scroll
+drag 160 200 160 40 8
+frames 10
+shot pe_scroll2
+go perso
+frames 2
+tap 230 96
+frames 3
+shot pe_accent
+tap 265 178
+frames 3
+go home
+frames 3
+shot pe_home_grad
+go photos
+frames 60
+shot ph_user
+tap 170 222
+frames 60
+shot ph_wall
+go home
+frames 3
+shot pe_home_wall
+pref greet 1
+pref name Justus
+pref tiles 2
+pref wallDim 1
+reload
+go home
+frames 3
+shot pe_home_greet
+rot 1
+frames 3
+shot pe_home_port
+go perso
+frames 3
+shot pe_port
+go photos
+frames 60
+shot ph_port
+rot 0
+frames 3
+go photos
+tap 300 120
+tap 300 120
+frames 4
+shot ph_cat

@@ -9,7 +9,8 @@ uint16_t* jpegDecodeCover(const uint8_t* data, size_t len, int tw, int th);
 // Dekodiert in einen vorhandenen Puffer tw*th (native RGB565). true = ok
 bool jpegDecodeInto(const uint8_t* data, size_t len, uint16_t* out, int tw, int th);
 // Wie oben, Zielbild aber in mehreren Bloecken zu je partRows Zeilen
-// (braucht keinen grossen zusammenhaengenden Speicherblock)
+// (braucht keinen grossen zusammenhaengenden Speicherblock). Bloecke mit nullptr
+// werden uebersprungen -> Bild in mehreren Durchgaengen dekodieren.
 bool jpegDecodeParts(const uint8_t* data, size_t len, uint16_t* const* parts, int partRows, int tw, int th);
 // Dekodiert und schreibt direkt aufs Display (plat::pushRect), auf dw x dh skaliert.
 // Braucht nur ~5 KB Arbeitsspeicher. Nur aus dem Haupt-Task aufrufen.

@@ -2,6 +2,7 @@
 // Rubriken, viele Meldungen mit Vorschaubild, Detailansicht mit grossem Bild
 // und dem kompletten Artikeltext zum Scrollen.
 #include "apps.h"
+#include "perso.h"
 #include "jpeg.h"
 #include "plat.h"
 #include "textutil.h"
@@ -88,6 +89,7 @@ bool loadImageParts(const std::string& url, uint16_t** parts) {
 class News : public App {
     std::vector<Article> arts;
     int tab = 0;
+    bool tabInit = false;
     int view = 0;  // 0 Liste, 1 Artikel
     int sel = -1;
     ui::Scroller sc, dsc;
@@ -116,6 +118,7 @@ public:
     void enter() override {
         releasePending = false;
         view = 0;
+        if (!tabInit) { tab = perso::newsTab; tabInit = true; }
         if (loadedTab != tab || core::now - loadedAt > 10 * 60000 || arts.empty()) reload();
     }
     void leave() override {

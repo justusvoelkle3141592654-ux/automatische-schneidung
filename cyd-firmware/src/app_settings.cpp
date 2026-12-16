@@ -151,8 +151,7 @@ public:
         static const char* ROT[3] = {"Quer", "Hoch", "Hoch 180°"};
         row(g, y, "Ausrichtung", "Querformat oder Hochformat", ROT[core::rotationPref() % 3]);
         y += 52;
-        row(g, y, "Hintergrundbild", "Eigenes Foto über die Begleit-App",
-            !ui::wallOn ? "Aus" : (ui::wallCustom && plat::customWallpaper(false)) ? "Eigenes" : "Katze");
+        row(g, y, "Personalisieren", "Farbe, Hintergrund, Begrüßung, Nachtmodus", " ");
         y += 52;
         char sv[16];
         int m = core::saverMinutes();
@@ -165,7 +164,7 @@ public:
         row(g, y, "Im Browser einstellen", b.c_str(), " ");
         y += 52;
         char info[64];
-        snprintf(info, sizeof info, "Version 7.1 · freier Speicher %u KB", (unsigned)(plat::freeHeap() / 1024));
+        snprintf(info, sizeof info, "Version 7.2 · freier Speicher %u KB", (unsigned)(plat::freeHeap() / 1024));
         row(g, y, "Über dieses Gerät", info, " ");
         y += 52;
         sc.contentH = y + (int)sc.offset - 46;
@@ -205,15 +204,8 @@ public:
                 break;
             case 3: core::setRotationPref((core::rotationPref() + 1) % 3); return;
             case 4:
-            {
-                // Katze -> eigenes Bild (falls vorhanden) -> aus -> Katze
-                int w = !ui::wallOn ? 0 : (ui::wallCustom ? 2 : 1);
-                w = w == 1 ? (plat::customWallpaper(false) ? 2 : 0) : (w == 2 ? 0 : 1);
-                ui::wallOn = w != 0;
-                ui::wallCustom = w == 2;
-                plat::putInt("wall", w);
-            }
-                break;
+                core::go(apps::perso());
+                return;
             case 5: {
                 static const int OPT[5] = {0, 1, 5, 10, 30};
                 int m = core::saverMinutes(), k = 0;

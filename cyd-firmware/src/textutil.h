@@ -6,6 +6,7 @@
 // Leerraum zusammenfassen.
 std::string cleanHtml(const std::string& in);
 std::string urlEncode(const std::string& s);
+std::string urlDecode(const std::string& s);  // %xx und + -> Leerzeichen
 void appendUtf8(std::string& out, uint32_t cp);
 // "2026-12-15T13:42:10+01:00" -> "13:42"
 std::string isoTime(const std::string& iso);

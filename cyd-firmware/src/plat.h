@@ -63,8 +63,10 @@ void serviceNetwork();  // im Hauptloop aufrufen (Webserver)
 // mDNS-Dienst im Heimnetz suchen (z.B. "cydbrowser") -> "ip:port" oder "" (Hintergrund!)
 std::string findService(const char* service);
 
-// ── Eigenes Hintergrundbild (im Flash, 320x240 bzw. 240x320 RGB565) oder nullptr
-const uint16_t* customWallpaper(bool portrait);
+// ── Roher Flash-Bereich fuer Bilder (siehe store.h). Nur aus dem Haupt-Task.
+const uint8_t* flashRemap();  // neu einblenden, liefert Zeiger (nullptr = nicht vorhanden)
+void flashErase(size_t off, size_t len);  // 4096er-Grenzen
+void flashWrite(size_t off, const void* d, size_t n);
 
 // ── HTTP (nur aus dem Hintergrund-Task aufrufen!)
 // Leser fuer ArduinoJson & Co. (blockierend mit Timeout)
@@ -84,6 +86,9 @@ int httpGet(const std::string& url, const std::function<void(Reader&, int conten
 int httpGetBuffer(const std::string& url, uint8_t** out, size_t* len, size_t maxLen);
 // eigener User-Agent fuer die naechsten Abrufe (nullptr = Standard)
 void httpUserAgent(const char* ua);
+// Weiterleitungen nicht selbst folgen (Browser); Ziel danach per httpLocation()
+void httpFollow(bool follow);
+std::string httpLocation();
 
 // ── Hintergrundarbeit (Netzwerk) – laeuft auf dem zweiten CPU-Kern
 void runInBackground(std::function<void()> job);

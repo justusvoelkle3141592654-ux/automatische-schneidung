@@ -2,6 +2,7 @@
 // wenn eine andere App offen ist, und loesen dann einen bildschirmfuellenden,
 // blinkenden, lauten Alarm aus.
 #include "apps.h"
+#include "perso.h"
 #include "plat.h"
 #include <math.h>
 #include <stdio.h>
@@ -257,12 +258,13 @@ void apps::init() {
         plat::setTouchCalibration(plat::getInt("taxs", 0), plat::getInt("txa", 200), plat::getInt("txb", 3700),
                                   plat::getInt("tya", 240), plat::getInt("tyb", 3800));
     }
-    plat::setBacklight((uint8_t)plat::getInt("bright", 255));
+    plat::setBacklight((uint8_t)perso::brightness());
 }
 
 void apps::globalTick() {
     apps::newsRelease();
     apps::calendarTick();
+    perso::tick();
     if (beepUntil && core::now >= beepUntil) { plat::tone(0); beepUntil = 0; }
     if (tmRun && tmRemaining() == 0) {
         tmRun = false; tmLeft = tmTotal;

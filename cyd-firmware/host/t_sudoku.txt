@@ -1,0 +1,28 @@
+go sudoku
+frames 3
+shot su_menu
+tap 160 186
+frames 80
+tap 31 33
+frames 2
+tap 250 100
+frames 2
+tap 106 108
+frames 2
+tap 277 100
+frames 3
+shot su_play
+tap 250 210
+frames 2
+shot su_del
+rot 1
+frames 3
+go sudoku
+frames 3
+tap 120 250
+frames 80
+tap 31 31
+tap 20 258
+frames 3
+shot su_port
+rot 0

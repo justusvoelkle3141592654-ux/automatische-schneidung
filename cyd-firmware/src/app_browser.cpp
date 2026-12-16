@@ -24,13 +24,10 @@ const int VW = 320, VH = 210;
 const size_t MAXJPG = 48 * 1024;
 const char* MOBILE_UA = "Mozilla/5.0 (Linux; Android 12; Mobile) AppleWebKit/537.36 CYD-MiniApps/7.0";
 
-struct Shortcut { const char* label; const char* url; uint16_t c; };
-const Shortcut SHORT[] = {
-    {"Tagesschau", "https://www.tagesschau.de/", rgb(30, 80, 160)},
-    {"Wikipedia", "https://de.m.wikipedia.org/wiki/Wikipedia:Hauptseite", rgb(90, 96, 120)},
-    {"Sportschau", "https://www.sportschau.de/", rgb(20, 120, 90)},
-    {"WDR Nachrichten", "https://www1.wdr.de/nachrichten/index.html", rgb(20, 90, 170)},
-};
+struct Shortcut { std::string label, url; };
+const char* DEF_SHORT = "Tagesschau|https://www.tagesschau.de/;Wikipedia|https://de.m.wikipedia.org/wiki/Wikipedia:Hauptseite;"
+                        "Sportschau|https://www.sportschau.de/;WDR|https://www1.wdr.de/nachrichten/index.html";
+const uint16_t SHORT_COL[4] = {rgb(30, 80, 160), rgb(90, 96, 120), rgb(20, 120, 90), rgb(150, 70, 40)};
 
 std::string normHost(std::string h) {
     while (!h.empty() && (h.back() == '/' || h.back() == ' ')) h.pop_back();
@@ -56,16 +53,37 @@ class Browser : public App {
     ui::Keyboard kb;
     std::string txt;
 
-    // ── mDNS-Suche
+    // ── PC-Browser (nur wenn in der Begleit-App eingetragen)
     volatile bool searching = false, searchDone = false;
     std::string found;
-    std::string pcHost;  // gefundener PC-Browser ("" = keiner)
+    std::string pcHost;  // erreichbarer PC-Browser ("" = keiner)
+    Shortcut SHORT[4];
+
+    void loadShortcuts() {
+        std::string all = plat::getStr("shortcuts", "");
+        if (all.empty()) all = DEF_SHORT;
+        std::string def = DEF_SHORT;
+        for (int i = 0; i < 4; i++) {
+            auto part = [](const std::string& s, int n) {
+                size_t a = 0;
+                for (int k = 0; k < n && a != std::string::npos; k++) { a = s.find(';', a); if (a != std::string::npos) a++; }
+                if (a == std::string::npos) return std::string();
+                size_t b = s.find(';', a);
+                return s.substr(a, b == std::string::npos ? std::string::npos : b - a);
+            };
+            std::string e = part(all, i);
+            size_t bar = e.find('|');
+            if (bar == std::string::npos || bar == 0 || bar + 1 >= e.size()) { e = part(def, i); bar = e.find('|'); }
+            SHORT[i].label = e.substr(0, bar);
+            SHORT[i].url = e.substr(bar + 1);
+            if (SHORT[i].url.find("://") == std::string::npos) SHORT[i].url = "https://" + SHORT[i].url;
+        }
+    }
 
     // ── eingebauter Modus
     std::string curUrl, curTitle;
     std::vector<std::string> history;
-    std::vector<std::string> links;
-    std::string pool;
+    html::Page cur;           // aktuelle Seite (Text + Links)
     std::vector<Seg> segs;
     std::vector<Line> lines;
     int contentH = 0;
@@ -100,77 +118,119 @@ class Browser : public App {
     int dragY = -1;
 
     // ════════════════════ eingebauter Modus
-    void layout(html::Page& p) {
-        pool.clear();
+    // Text umbrechen. Die Stuecke zeigen direkt in cur.text (keine Kopie).
+    void layout() {
         segs.clear();
         lines.clear();
-        links.swap(p.links);
         const int X0 = 10, X1 = SCR_W - 12;
+        const std::string& T = cur.text;
         int y = 8;
-        for (auto& b : p.blocks) {
-            const Font& f = b.kind == 1 ? F_MED : F_BODY;
-            int lh = b.kind == 1 ? 22 : 17;
-            if (b.kind == 1) y += 6;
-            int xs = X0 + (b.kind == 2 ? 12 : 0);
-            Line ln{y, (uint32_t)segs.size(), 0, b.kind};
-            int x = xs;
-            int spaceW = textWidth(" ", f);
-            bool first = true, sp = false;
-            auto newLine = [&]() {
-                lines.push_back(ln);
-                y += lh;
-                ln = Line{y, (uint32_t)segs.size(), 0, b.kind};
-                x = xs;
-            };
-            for (auto& r : b.runs) {
-                const std::string& t = r.text;
-                size_t i = 0;
-                while (i < t.size()) {
-                    while (i < t.size() && t[i] == ' ') { sp = true; i++; }
-                    if (i >= t.size()) break;
-                    size_t e = t.find(' ', i);
-                    if (e == std::string::npos) e = t.size();
-                    std::string w = t.substr(i, e - i);
-                    int ww = textWidth(w, f);
-                    bool space = !first && sp;
-                    sp = false;
-                    if (x > xs && x + (space ? spaceW : 0) + ww > X1) { newLine(); space = false; }
-                    if (space && x > xs) x += spaceW;
-                    // an das letzte Stueck anhaengen, wenn gleicher Link und gleiche Zeile
-                    if (ln.count > 0 && segs.back().link == r.link) {
-                        Seg& sg = segs.back();
-                        if (space) { pool += ' '; sg.len++; }
-                        pool += w;
-                        sg.len += (uint16_t)w.size();
-                        x += ww;
-                        first = false;
-                        i = e;
-                        continue;
-                    }
-                    segs.push_back(Seg{(uint32_t)pool.size(), (uint16_t)w.size(), (int16_t)x, r.link});
-                    pool += w;
-                    ln.count++;
-                    x += ww;
-                    first = false;
-                    i = e;
-                }
-            }
+        uint8_t kind = 0;
+        int xs = X0, x = X0, lh = 17;
+        const Font* f = &F_BODY;
+        Line ln{y, 0, 0, 0};
+        bool first = true;
+        int lastRun = -1;
+        auto flush = [&](bool blockEnd) {
             if (ln.count) { lines.push_back(ln); y += lh; }
-            y += b.kind == 1 ? 4 : 7;
+            if (blockEnd && !first) y += kind == 1 ? 4 : 7;
+            ln = Line{y, (uint32_t)segs.size(), 0, kind};
+            x = xs;
+        };
+        for (size_t ri = 0; ri < cur.runs.size(); ri++) {
+            const html::Run& r = cur.runs[ri];
+            if (r.start) {
+                flush(true);
+                kind = r.kind;
+                f = kind == 1 ? &F_MED : &F_BODY;
+                lh = kind == 1 ? 22 : 17;
+                if (kind == 1) y += 6;
+                xs = X0 + (kind == 2 ? 12 : 0);
+                ln = Line{y, (uint32_t)segs.size(), 0, kind};
+                x = xs;
+                first = true;
+            }
+            int spaceW = textWidth(" ", *f);
+            size_t i = r.off, end = r.off + r.len;
+            bool sp = false;
+            while (i < end) {
+                while (i < end && T[i] == ' ') { sp = true; i++; }
+                if (i >= end) break;
+                size_t e = T.find(' ', i);
+                if (e == std::string::npos || e > end) e = end;
+                int ww = textWidth(T.substr(i, e - i), *f);
+                bool space = !first && i > 0 && T[i - 1] == ' ';
+                sp = false;
+                if (x > xs && x + (space ? spaceW : 0) + ww > X1) { flush(false); space = false; }
+                if (space && x > xs) x += spaceW;
+                if (ln.count > 0 && lastRun == (int)ri && segs.back().off + segs.back().len < e) {
+                    segs.back().len = (uint16_t)(e - segs.back().off);  // gleicher Abschnitt, gleiche Zeile
+                } else {
+                    segs.push_back(Seg{(uint32_t)i, (uint16_t)(e - i), (int16_t)x, r.link});
+                    ln.count++;
+                }
+                lastRun = (int)ri;
+                x += ww;
+                first = false;
+                i = e;
+            }
         }
+        flush(true);
+        cur.runs.clear();
+        cur.runs.shrink_to_fit();
         contentH = y + 10;
         sc.reset();
         sc.contentH = contentH;
         sc.viewH = SCR_H - TOP;
     }
 
+    // Laedt eine Seite (folgt Weiterleitungen selbst, damit Links stimmen)
+    static int fetchPage(std::string url, html::Page& p) {
+        int code = -1;
+        for (int hop = 0; hop < 5; hop++) {
+            p.clear();
+            code = plat::httpGet(url, [&](plat::Reader& r, int) { html::parse(r, url, p, 12000); });
+            if (code >= 300 && code < 400) {
+                std::string loc = html::resolve(url, plat::httpLocation());
+                if (loc.empty()) break;
+                url = loc;
+                continue;
+            }
+            break;
+        }
+        p.url = url;
+        return code;
+    }
+    static bool hasHits(const html::Page& p) {
+        int n = 0;
+        for (int i = 0; i < p.linkCount(); i++) {
+            std::string l = p.link(i);
+            if (l.rfind(p.origin, 0) != 0) n++;  // Links zu anderen Seiten = Treffer
+        }
+        return n >= 3;
+    }
+
     void loadLite(const std::string& url, bool push = true, bool isSearch = false, const std::string& query = "") {
         if (url.empty()) return;
+        if (!isSearch && isGoogle(url)) {  // Google-Suchlinks auf die schlanke Suche umlenken
+            size_t qp = url.find("q=");
+            if (qp != std::string::npos && (url[qp - 1] == '?' || url[qp - 1] == '&')) {
+                size_t e = url.find('&', qp);
+                std::string q = urlDecode(url.substr(qp + 2, e == std::string::npos ? std::string::npos : e - qp - 2));
+                loadLite("https://lite.duckduckgo.com/lite/?kl=de-de&q=" + urlEncode(q), push, true, q);
+                return;
+            }
+        }
         if (push) {
             history.push_back(curUrl);
             if (history.size() > 20) history.erase(history.begin());
         }
         curUrl = url;
+        curTitle.clear();
+        // alte Seite sofort freigeben: die sichere Verbindung braucht viel Speicher
+        segs.clear(); segs.shrink_to_fit();
+        lines.clear(); lines.shrink_to_fit();
+        cur.clear(); cur.text.shrink_to_fit(); cur.linkPool.shrink_to_fit();
         liteLoading = true;
         liteError.clear();
         int serial = ++loadSerial;
@@ -178,19 +238,14 @@ class Browser : public App {
         plat::runInBackground([this, url, isSearch, query, serial]() {
             auto* p = new html::Page();
             plat::httpUserAgent(MOBILE_UA);
-            int code = plat::httpGet(url, [&](plat::Reader& r, int) { html::parse(r, url, *p, 14000); });
-            if (isSearch) {
-                // Suchmaschine blockiert oder ohne Treffer -> Wikipedia-Suche
-                bool hits = false;
-                for (auto& l : p->links)
-                    if (l.find("duckduckgo.com") == std::string::npos) { hits = true; break; }
-                if (code != 200 || !hits) {
-                    p->clear();
-                    std::string wurl = "https://de.m.wikipedia.org/w/index.php?search=" + urlEncode(query);
-                    code = plat::httpGet(wurl, [&](plat::Reader& r, int) { html::parse(r, wurl, *p, 14000); });
-                    p->url = wurl;
-                }
+            plat::httpFollow(false);
+            int code = fetchPage(url, *p);
+            if (isSearch && (code != 200 || !hasHits(*p))) {
+                code = fetchPage("https://www.mojeek.com/search?lb=de&q=" + urlEncode(query), *p);
+                if (code != 200 || !hasHits(*p))
+                    code = fetchPage("https://de.m.wikipedia.org/w/index.php?search=" + urlEncode(query), *p);
             }
+            plat::httpFollow(true);
             plat::httpUserAgent(nullptr);
             plat::lock();
             if (active && serial == loadSerial) {
@@ -204,7 +259,23 @@ class Browser : public App {
             delete p;
         });
     }
+    static bool isGoogle(const std::string& u) {
+        size_t a = u.find("://");
+        a = (a == std::string::npos) ? 0 : a + 3;
+        size_t e = u.find_first_of("/?#", a);
+        std::string h = u.substr(a, e == std::string::npos ? std::string::npos : e - a);
+        if (h.rfind("www.", 0) == 0) h = h.substr(4);
+        return h.rfind("google.", 0) == 0;
+    }
     void search(const std::string& q) {
+        std::string ql = q;
+        for (auto& c : ql) c = (char)tolower((unsigned char)c);
+        if (ql == "google" || (looksLikeUrl(ql) && isGoogle(ql) && ql.find("q=") == std::string::npos)) {
+            // Google liefert ohne JavaScript nichts -> gleich die Suche anbieten
+            core::toast("Einfach Suchbegriff eingeben", 2000);
+            openInput();
+            return;
+        }
         if (looksLikeUrl(q)) {
             loadLite(q.rfind("http", 0) == 0 ? q : "https://" + q);
             return;
@@ -216,8 +287,7 @@ class Browser : public App {
         curTitle.clear();
         lines.clear();
         segs.clear();
-        pool.clear();
-        links.clear();
+        cur.clear();
         liteLoading = false;
         liteError.clear();
         loadSerial++;  // laufendes Laden verwerfen
@@ -245,19 +315,22 @@ class Browser : public App {
         int code = pendingCode;
         plat::unlock();
         liteLoading = false;
-        if (p && code == 200 && !p->blocks.empty()) {
-            if (!p->url.empty()) curUrl = p->url;
+        if (p && code == 200 && !p->runs.empty()) {
+            curUrl = p->url;
             curTitle = p->title;
-            layout(*p);
+            std::swap(cur, *p);
+            layout();
         } else {
-            char b[80];
-            if (code == 200) snprintf(b, sizeof b, "Die Seite enthält keinen lesbaren Text (braucht JavaScript).");
-            else if (code < 0) snprintf(b, sizeof b, "Keine Verbindung zur Seite.");
+            char b[120];
+            if (code == 200) snprintf(b, sizeof b, "Die Seite enthält keinen lesbaren Text (sie braucht JavaScript).");
+            else if (code == -1 || code == -11) snprintf(b, sizeof b, "Keine Verbindung zur Seite (Fehler %d, frei %u KB).", code,
+                                                         (unsigned)(plat::largestBlock() / 1024));
+            else if (code < 0) snprintf(b, sizeof b, "Verbindung abgebrochen (Fehler %d).", code);
             else snprintf(b, sizeof b, "Die Seite antwortet mit Fehler %d.", code);
             liteError = b;
             lines.clear();
             segs.clear();
-            pool.clear();
+            cur.clear();
         }
         delete p;
         core::invalidate();
@@ -289,14 +362,13 @@ class Browser : public App {
         g.text(52, TOP + 51, "Im Internet suchen ...", F_BODY, col::MUTE);
         for (int i = 0; i < 4; i++) {
             int x = 16 + (i % 2) * 148, y = TOP + 88 + (i / 2) * 44;
-            g.fillRoundRect(x, y, 140, 38, 10, SHORT[i].c);
-            g.textFit(x + 70, y + 11, SHORT[i].label, 128, F_BODYB, col::WHITE, AL_CENTER);
+            g.fillRoundRect(x, y, 140, 38, 10, SHORT_COL[i]);
+            g.textFit(x + 70, y + 11, SHORT[i].label.c_str(), 128, F_BODYB, col::WHITE, AL_CENTER);
         }
         if (!pcHost.empty()) {
             ui::button(g, 16, SCR_H - 36, SCR_W - 32, 28, "Google über den PC öffnen", col::ACCENT, col::WHITE, F_SMALL);
         } else {
-            const char* st = searching ? "Suche PC-Browser im Heimnetz ..." : "Tipp: Mit dem PC-Server gibt's echten Chrome";
-            g.text(SCR_W / 2, SCR_H - 16, st, F_SMALL, col::DIM, AL_CENTER);
+            g.text(SCR_W / 2, SCR_H - 16, "Schnellwahl in der Begleit-App änderbar", F_SMALL, col::DIM, AL_CENTER);
         }
     }
 
@@ -326,7 +398,7 @@ class Browser : public App {
             for (uint32_t k = it->first; k < it->first + it->count; k++) {
                 const Seg& s = segs[k];
                 size_t n = std::min<size_t>(s.len, sizeof buf - 1);
-                memcpy(buf, pool.data() + s.off, n);
+                memcpy(buf, cur.text.data() + s.off, n);
                 buf[n] = 0;
                 uint16_t c = s.link >= 0 ? (s.link == pressedLink ? col::WHITE : rgb(120, 176, 255))
                                          : (it->kind == 1 ? col::WHITE : col::TEXT);
@@ -350,7 +422,7 @@ class Browser : public App {
             for (uint32_t k = l.first; k < l.first + l.count; k++) {
                 const Seg& s = segs[k];
                 if (s.link < 0) continue;
-                int w = textWidth(std::string(pool, s.off, s.len), f);
+                int w = textWidth(cur.text.substr(s.off, s.len), f);
                 if (x >= s.x - 6 && x <= s.x + w + 6) return s.link;
             }
         }
@@ -380,7 +452,7 @@ class Browser : public App {
         if (sc.handle(e)) { core::invalidate(); return; }
         if (e.type == TouchEv::TAP && !lines.empty()) {
             int l = linkAt(e.x, e.y);
-            if (l >= 0 && l < (int)links.size()) {
+            if (l >= 0 && l < cur.linkCount()) {
                 pressedLink = l;
                 pressedAt = core::now;
                 core::invalidate();
@@ -431,11 +503,10 @@ class Browser : public App {
         searching = true;
         searchDone = false;
         std::string manual = normHost(plat::getStr("rbhost", ""));
+        if (manual.empty()) { searching = false; return; }
         plat::runInBackground([this, manual]() {
-            std::string f = plat::findService("cydbrowser");
-            if (f.empty() && !manual.empty()) {  // von Hand eingetragene Adresse kurz pruefen
-                if (plat::httpGet("http://" + manual + "/info", [](plat::Reader&, int) {}) == 200) f = manual;
-            }
+            std::string f;
+            if (plat::httpGet("http://" + manual + "/info", [](plat::Reader&, int) {}) == 200) f = manual;
             plat::lock();
             found = f;
             searchDone = true;
@@ -659,8 +730,9 @@ public:
         active = true;
         mode = 0;
         kb.y = SCR_H - ui::Keyboard::H;
-        // immer sofort mit dem eingebauten Browser starten, PC-Browser im Hintergrund suchen
+        // immer sofort mit dem eingebauten Browser starten; PC-Browser nur, wenn eingetragen
         remote = false;
+        loadShortcuts();
         if (plat::wifiState() == plat::NET_CONNECTED) startSearch();
         core::invalidate();
     }
@@ -700,7 +772,7 @@ public:
             // nur umschalten, wenn gerade keine Seite offen ist
             if (!f.empty() && !remote && curUrl.empty() && !liteLoading && mode == 0) {
                 startRemote(f);
-                core::toast("PC-Browser gefunden: Google im Vollbild", 2200);
+                core::toast("PC-Browser verbunden", 2000);
             }
             core::invalidate();
         }
@@ -710,7 +782,7 @@ public:
         if (pressedLink >= 0 && core::now - pressedAt > 160) {
             int l = pressedLink;
             pressedLink = -1;
-            if (l < (int)links.size()) loadLite(links[l]);
+            if (l < cur.linkCount()) loadLite(cur.link(l));
         }
     }
 

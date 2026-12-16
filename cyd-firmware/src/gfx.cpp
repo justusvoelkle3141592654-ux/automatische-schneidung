@@ -370,7 +370,8 @@ void Gfx::wallpaper(const uint16_t* img, int dim) {
         uint16_t* d = &buf[(y - bandY) * SCR_W];
         if (dim == 0) for (int x = cx0; x < cx1; x++) d[x] = sw(s[x]);
         else if (dim == 1) for (int x = cx0; x < cx1; x++) d[x] = sw((uint16_t)((s[x] >> 1) & 0x7BEF));
-        else for (int x = cx0; x < cx1; x++) d[x] = sw((uint16_t)(((s[x] >> 2) & 0x39E7) + ((s[x] >> 3) & 0x18E3)));  // 37,5 %
+        else if (dim == 2) for (int x = cx0; x < cx1; x++) d[x] = sw((uint16_t)(((s[x] >> 2) & 0x39E7) + ((s[x] >> 3) & 0x18E3)));  // 37,5 %
+        else for (int x = cx0; x < cx1; x++) d[x] = sw((uint16_t)((s[x] >> 2) & 0x39E7));  // 25 %
     }
 }
 
@@ -420,9 +421,35 @@ static const Glyph* glyphOrFallback(const Font& f, uint32_t cp) {
         case 0x2013: case 0x2014: case 0x2212: cp = '-'; break;
         case 0x201E: case 0x201C: case 0x201D: case 0x00AB: case 0x00BB: cp = '"'; break;
         case 0x2018: case 0x2019: case 0x201A: cp = '\''; break;
-        case 0x00A0: case 0x2009: case 0x202F: cp = ' '; break;
-        default: cp = '?';
+        case 0x00A0: case 0x2009: case 0x202F: case 0x2002: case 0x2003: case 0x200A: cp = ' '; break;
+        case 0x2032: case 0x00B4: case 0x0060: case 0x2039: case 0x203A: cp = '\''; break;
+        case 0x2033: cp = '"'; break;
+        case 0x00B2: cp = '2'; break;
+        case 0x00B3: cp = '3'; break;
+        case 0x00B9: cp = '1'; break;
+        case 0x2026: cp = '.'; break;
+        case 0x00D7: case 0x22C5: cp = 'x'; break;
+        case 0x2022: case 0x00B7: case 0x2027: cp = '-'; break;
+        case 0x2192: cp = '>'; break;
+        case 0x2190: cp = '<'; break;
+        case 0x00E0: case 0x00E1: case 0x00E2: case 0x00E3: case 0x00E5: cp = 'a'; break;
+        case 0x00E8: case 0x00E9: case 0x00EA: case 0x00EB: cp = 'e'; break;
+        case 0x00EC: case 0x00ED: case 0x00EE: case 0x00EF: cp = 'i'; break;
+        case 0x00F2: case 0x00F3: case 0x00F4: case 0x00F5: case 0x00F8: cp = 'o'; break;
+        case 0x00F9: case 0x00FA: case 0x00FB: cp = 'u'; break;
+        case 0x00E7: case 0x0107: case 0x010D: cp = 'c'; break;
+        case 0x00F1: case 0x0144: cp = 'n'; break;
+        case 0x0161: case 0x015B: cp = 's'; break;
+        case 0x017E: case 0x017A: case 0x017C: cp = 'z'; break;
+        case 0x0142: cp = 'l'; break;
+        case 0x00C9: case 0x00C8: cp = 'E'; break;
+        case 0x00C0: case 0x00C1: case 0x00C2: cp = 'A'; break;
+        case 0x0160: cp = 'S'; break;
+        case 0x017D: cp = 'Z'; break;
+        case 0x010C: case 0x00C7: cp = 'C'; break;
+        default: cp = (cp >= 0x0300 && cp < 0x0370) ? 0 : '?';
     }
+    if (!cp) return nullptr;
     return findGlyph(f, cp);
 }
 

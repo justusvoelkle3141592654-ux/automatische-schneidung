@@ -1,5 +1,7 @@
 // Simulator: fuehrt ein Skript aus und speichert Screenshots (PPM).
 //   frames N | tap X Y | hold X Y MS | drag X0 Y0 X1 Y1 [STEPS] | shot NAME | wifi 0/1
+#include "../src/store.h"
+#include "../src/perso.h"
 #include "../src/core.h"
 #include "../src/gfx.h"
 #include "../src/plat.h"
@@ -79,9 +81,23 @@ int main(int argc, char** argv) {
             struct { const char* n; App* (*f)(); } L[] = {
                 {"snake", apps::snake}, {"maze", apps::maze}, {"blocks", apps::blocks}, {"fly", apps::fly},
                 {"ttt", apps::ttt}, {"quiz", apps::quiz}, {"2048", apps::game2048}, {"sudoku", apps::sudoku},
-                {"dice", apps::dice}, {"bahn", apps::bahn}, {"sport", apps::sport}, {"warn", apps::warn}, {"cal", apps::calendar}, {"browser", apps::browser}, {"home", apps::home}, {"settings", apps::settings}};
+                {"dice", apps::dice}, {"bahn", apps::bahn}, {"sport", apps::sport}, {"warn", apps::warn}, {"cal", apps::calendar}, {"browser", apps::browser}, {"perso", apps::perso}, {"photos", apps::photos}, {"news", apps::news}, {"home", apps::home}, {"settings", apps::settings}};
             for (auto& x : L) if (!strcmp(x.n, s)) core::go(x.f());
             for (int i = 0; i < 3; i++) core::frame();
+        } else if (!strcmp(cmd, "photo")) {  // photo <platz> <datei>
+            char f[200] = {0};
+            sscanf(line, "%*s %d %199s", &a, f);
+            FILE* fp = fopen(f, "rb");
+            if (fp && store::beginPhoto(a)) {
+                uint8_t chunk[1460];
+                size_t n;
+                while ((n = fread(chunk, 1, sizeof chunk, fp)) > 0) store::write(chunk, n);
+                printf("[photo] %d -> %s\n", a, store::end() ? "ok" : "FEHLER");
+            }
+            if (fp) fclose(fp);
+        } else if (!strcmp(cmd, "reload")) {
+            perso::load();
+            apps::homeReload();
         } else if (!strcmp(cmd, "wifi")) {
             sscanf(line, "%*s %d", &a);
             g_wifi = a != 0;

@@ -1,6 +1,8 @@
 // Hauptschleife: Touch auswerten, App aktualisieren, Bild in Streifen rendern.
 // Feste Taktung auf 24 Bilder pro Sekunde.
 #include "core.h"
+#include "perso.h"
+#include "store.h"
 #include "apps.h"
 #include "plat.h"
 #include <stdio.h>
@@ -108,7 +110,7 @@ static void pollTouch() {
 static void render() {
     static Gfx g;
     plat::frameBegin();
-    bool overlay = now < toastUntil || apps::alarmActive();
+    bool overlay = overlayActive();
     for (int b = 0; b < BAND_COUNT; b++) {
         if (!overlay && cur && cur->keepBand(b * BAND_H)) continue;
         uint16_t* buf = plat::bandBuffer();
@@ -124,16 +126,15 @@ static void render() {
     plat::frameEnd();
 }
 
+bool overlayActive() { return now < toastUntil || apps::alarmActive(); }
+
 void setup() {
     now = plat::millis();
     lastInput = now;
     rotPref = plat::getInt("rot", 0);
     saver = plat::getInt("saver", 0);
-    {
-        int w = plat::getInt("wall", 1);  // 0 aus, 1 Katze, 2 eigenes Bild
-        ui::wallOn = w != 0;
-        ui::wallCustom = w == 2;
-    }
+    store::init();
+    perso::load();
     apps::init();
     go(plat::getInt("tcal", 0) ? apps::home() : apps::calibration());
 }

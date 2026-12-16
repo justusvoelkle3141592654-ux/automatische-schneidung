@@ -32,6 +32,7 @@ App* sport();
 App* warn();
 App* calendar();
 App* browser();
+App* perso();
 void calendarTick();         // Termin-Erinnerungen
 std::string calendarExport();
 void calendarReload();

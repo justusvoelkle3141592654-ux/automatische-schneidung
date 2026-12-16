@@ -1,4 +1,6 @@
 #include "ui.h"
+#include "perso.h"
+#include "store.h"
 #include "plat.h"
 #include <math.h>
 #include <stdio.h>
@@ -6,13 +8,22 @@
 #include "wallpaper.h"
 
 namespace ui {
-bool wallOn = true;
-bool wallCustom = false;
 
 void background(Gfx& g, int dim) {
-    if (wallOn) {
-        const uint16_t* c = wallCustom ? plat::customWallpaper(isPortrait()) : nullptr;
-        g.wallpaper(c ? c : (isPortrait() ? WALL_PORT : WALL_LAND), dim);
+    int d = dim + perso::wallDim;
+    if (d > 3) d = 3;
+    if (perso::wall == perso::W_CAT || perso::wall == perso::W_CUSTOM) {
+        const uint16_t* c = perso::wall == perso::W_CUSTOM ? store::wallpaper(isPortrait()) : nullptr;
+        g.wallpaper(c ? c : (isPortrait() ? WALL_PORT : WALL_LAND), d);
+    } else if (perso::wall == perso::W_GRADIENT) {
+        // Farbverlauf aus der Akzentfarbe: oben kraeftig, unten fast schwarz
+        uint32_t a = perso::accent();
+        int r = (a >> 16) & 255, gg = (a >> 8) & 255, b = a & 255;
+        int k = 4 - d;  // Helligkeit 4/4 .. 1/4
+        uint16_t top = rgb(r * k / 6, gg * k / 6, b * k / 6);
+        uint16_t mid = rgb(r * k / 14 + 8, gg * k / 14 + 10, b * k / 14 + 22);
+        g.gradientV(0, 0, SCR_W, SCR_H / 2, top, mid);
+        g.gradientV(0, SCR_H / 2, SCR_W, SCR_H - SCR_H / 2, mid, col::BG);
     } else g.gradientV(0, 0, SCR_W, SCR_H, rgb(22, 30, 56), col::BG);
 }
 
@@ -312,6 +323,16 @@ void icon(Gfx& g, IconId id, float cx, float cy, float s, uint16_t c) {
             g.arc(cx + 9 * u, cy, 12 * u, lw * 0.8f, 230, 310, c);
             g.arc(cx - 9 * u, cy, 12 * u, lw * 0.8f, 50, 130, c);
             break;
+        case IC_PALETTE: {  // Malerpalette mit Farbtupfern
+            g.fillCircle(cx, cy, 10 * u, c);
+            uint16_t hole = rgb(120, 60, 140);
+            g.fillCircle(P(15.5f, 16), 2.4f * u, hole);
+            g.fillCircle(P(7.5f, 9), 1.9f * u, rgb(255, 80, 90));
+            g.fillCircle(P(12, 6.5f), 1.9f * u, rgb(255, 200, 60));
+            g.fillCircle(P(16.5f, 9), 1.9f * u, rgb(70, 200, 120));
+            g.fillCircle(P(7, 14.5f), 1.9f * u, rgb(70, 140, 255));
+            break;
+        }
         case IC_BACK:
             g.line(P(15, 5), P(8, 12), lw * 1.2f, c);
             g.line(P(8, 12), P(15, 19), lw * 1.2f, c);

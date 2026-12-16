@@ -125,3 +125,15 @@ std::string groupNum(long long v) {
     }
     return neg ? "-" + o : o;
 }
+
+std::string urlDecode(const std::string& enc) {
+    std::string dec;
+    dec.reserve(enc.size());
+    for (size_t i = 0; i < enc.size(); i++) {
+        if (enc[i] == '%' && i + 2 < enc.size() && isxdigit((unsigned char)enc[i + 1]) && isxdigit((unsigned char)enc[i + 2])) {
+            dec += (char)strtol(enc.substr(i + 1, 2).c_str(), nullptr, 16);
+            i += 2;
+        } else dec += enc[i] == '+' ? ' ' : enc[i];
+    }
+    return dec;
+}

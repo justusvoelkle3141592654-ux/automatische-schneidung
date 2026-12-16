@@ -1,6 +1,6 @@
 {
-  "name": "CYD Mini-Apps 7.1 (Nachrichten, Wetter, Bahn, Browser, Fußball, Kalender, Notizen, Uhr, Spiele)",
-  "version": "7.1.0",
+  "name": "CYD Mini-Apps 7.2 (Nachrichten, Wetter, Bahn, Browser, Fußball, Kalender, Notizen, Uhr, Spiele)",
+  "version": "7.2.0",
   "builds": [
     {
       "chipFamily": "ESP32",
