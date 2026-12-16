@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CYD Mini-Apps &ndash; Installieren</title>
+  <script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #0d1117;
+      color: #e6edf3;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 20px;
+    }
+    .card {
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 12px;
+      padding: 40px;
+      max-width: 560px;
+      width: 100%;
+    }
+    h1 {
+      font-size: 1.8rem;
+      color: #00d4ff;
+      margin-bottom: 8px;
+    }
+    .subtitle {
+      color: #8b949e;
+      margin-bottom: 32px;
+      font-size: 0.95rem;
+    }
+    .features {
+      list-style: none;
+      margin-bottom: 36px;
+    }
+    .features li {
+      padding: 10px 0;
+      border-bottom: 1px solid #21262d;
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+    }
+    .features li:last-child { border-bottom: none; }
+    .icon { font-size: 1.4rem; flex-shrink: 0; }
+    .feat-title { font-weight: 600; margin-bottom: 2px; }
+    .feat-desc { font-size: 0.85rem; color: #8b949e; }
+    .install-section {
+      background: #0d1117;
+      border: 1px solid #30363d;
+      border-radius: 8px;
+      padding: 24px;
+      text-align: center;
+      margin-bottom: 28px;
+    }
+    .install-section p {
+      margin-bottom: 20px;
+      color: #8b949e;
+      font-size: 0.9rem;
+    }
+    esp-web-install-button {
+      --esp-tools-button-color: #00d4ff;
+      --esp-tools-button-text-color: #0d1117;
+      font-size: 1.1rem;
+    }
+    .fake-btn {
+      display: inline-block;
+      background: #00d4ff;
+      color: #0d1117;
+      font-weight: 700;
+      padding: 12px 24px;
+      border-radius: 8px;
+      font-size: 1.1rem;
+      cursor: pointer;
+    }
+    .steps {
+      counter-reset: step;
+    }
+    .steps li {
+      counter-increment: step;
+      padding: 10px 0 10px 40px;
+      position: relative;
+      border-bottom: 1px solid #21262d;
+      font-size: 0.9rem;
+      color: #c9d1d9;
+    }
+    .steps li:last-child { border-bottom: none; }
+    .steps li::before {
+      content: counter(step);
+      position: absolute;
+      left: 0;
+      top: 10px;
+      background: #00d4ff;
+      color: #0d1117;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 0.8rem;
+    }
+    .note {
+      margin-top: 20px;
+      padding: 12px 16px;
+      background: #1c2128;
+      border-left: 3px solid #f0883e;
+      border-radius: 4px;
+      font-size: 0.85rem;
+      color: #e3b341;
+    }
+    footer {
+      margin-top: 32px;
+      color: #484f58;
+      font-size: 0.8rem;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>&#127918;&#160; CYD Mini-Apps</h1>
+    <p class="subtitle">Version 7.3 für das ESP32-2432S028R (Cheap Yellow Display) &ndash; ohne API-Schlüssel für Nachrichten und Wetter</p>
+
+    <ul class="features">
+      <li><span class="icon">&#127968;</span><div><div class="feat-title">Startseite mit Katzen-Hintergrund</div><div class="feat-desc">26 Apps zum Durchwischen, oben Uhrzeit, Datum und Wetter. Auch im Hochformat (Knopf in den Einstellungen) und mit Nachtuhr.</div></div></li>
+      <li><span class="icon">&#128240;</span><div><div class="feat-title">Nachrichten mit Bildern</div><div class="feat-desc">tagesschau: Top, Inland, Ausland, Wirtschaft, Sport, Wissen. Mit Vorschaubildern und kompletten Artikeln zum Runterscrollen.</div></div></li>
+      <li><span class="icon">&#127777;</span><div><div class="feat-title">Wetter mit Thermometer</div><div class="feat-desc">Jetzt, 24 Stunden und 7 Tage von Open-Meteo &ndash; kein Schlüssel nötig.</div></div></li>
+      <li><span class="icon">&#128646;</span><div><div class="feat-title">Bus &amp; Bahn, Bundesliga, Unwetter &amp; Pollen, Kalender</div><div class="feat-desc">Abfahrten und Verbindungen (z.&nbsp;B. Jülich Nord &rarr; Düren), Spieltag und Tabelle, amtliche DWD-Warnungen und Pollenflug, Kalender mit NRW-Feiertagen und Terminerinnerung.</div></div></li>
+      <li><span class="icon">&#9981;</span><div><div class="feat-title">Spritpreise Jülich</div><div class="feat-desc">E5, E10 und Diesel, günstigste Tankstelle zuerst. Benötigt einen kostenlosen Tankerkönig-Schlüssel, den man einmal im Browser unter http://cyd.local einträgt.</div></div></li>
+      <li><span class="icon">&#128202;</span><div><div class="feat-title">Kriegszähler</div><div class="feat-desc">Ukraine, Gaza, Israel&ndash;Iran, Sudan &ndash; auswählbar, mit Quellen und Tageszähler.</div></div></li>
+      <li><span class="icon">&#128221;</span><div><div class="feat-title">Notizen</div><div class="feat-desc">Bis zu 40 farbige Notizen, Bearbeiten auf dem Gerät oder bequem im Browser.</div></div></li>
+      <li><span class="icon">&#9200;</span><div><div class="feat-title">Stoppuhr, Timer, Wecker</div><div class="feat-desc">Wecker laut und blinkend, mit Schlummern.</div></div></li>
+      <li><span class="icon">&#127760;</span><div><div class="feat-title">Browser</div><div class="feat-desc">Sofort startklar: im Internet suchen und Webseiten als gut lesbaren Text mit antippbaren Links öffnen. Optional mit echtem Chrome über den PC.</div></div></li>
+      <li><span class="icon">&#127918;</span><div><div class="feat-title">Spiele</div><div class="feat-desc">Snake, Labyrinth, Blocksturz, Himmelsflug, TicTacToe, Quiz, 2048 und Sudoku &ndash; jeweils mit Schwierigkeitsgrad, Vollbild und Rekorden. Dazu Würfel, Münze und Zufallszahl.</div></div></li>
+      <li><span class="icon">&#127916;</span><div><div class="feat-title">Videos</div><div class="feat-desc">Drei animierte Videos (u.&nbsp;a. „Der CYD stellt sich vor“), gestreamt über WLAN, mit Vollbild und Spulen. Eigene Videos einfach in den Ordner <em>videos/</em> im Repository legen.</div></div></li>
+      <li><span class="icon">&#127912;</span><div><div class="feat-title">Personalisieren</div><div class="feat-desc">Neue App auf dem Gerät: Akzentfarbe, Hintergrund (Katze, Farbverlauf oder eigenes Foto), Abdunkeln, Kachelstil, persönliche Begrüßung mit Namen, Nachtmodus, Start-Rubrik der Nachrichten und Apps ein-/ausblenden.</div></div></li>
+      <li><span class="icon">&#128444;</span><div><div class="feat-title">Eigene Fotos &amp; Rechner</div><div class="feat-desc">Bis zu 10 eigene Fotos im Vollbild (quer und hoch, ohne Leisten &ndash; Antippen zeigt die Knöpfe), jedes davon als Hintergrund wählbar. Neue App „Hintergrundbild“ zeigt nur das Bild, ganz ohne Apps. Dazu Taschenrechner und Diashow.</div></div></li>
+      <li><span class="icon">&#10024;</span><div><div class="feat-title">Flackerfrei mit 24 FPS</div><div class="feat-desc">Eigene Grafik-Engine mit Kantenglättung und DMA-Übertragung.</div></div></li>
+    </ul>
+
+    <div class="install-section">
+      <p>CYD per USB-Kabel an den Computer anschließen, dann auf den Knopf drücken:</p>
+      <esp-web-install-button manifest="manifest.json"></esp-web-install-button>
+      <noscript><span class="fake-btn">Auf CYD installieren</span></noscript>
+    </div>
+
+    <h2 style="font-size:1rem; margin-bottom:14px; color:#8b949e;">So geht's Schritt für Schritt</h2>
+    <ol class="steps">
+      <li>CYD per USB-Kabel an den PC anschließen</li>
+      <li>Auf <strong style="color:#00d4ff">„Installieren“</strong> klicken und den USB-Port auswählen</li>
+      <li>Warten, bis die Installation fertig ist (ca. 1 Minute) &ndash; der CYD startet neu</li>
+      <li>Beim ersten Start drei Punkte antippen (Touch-Kalibrierung)</li>
+      <li><strong>WLAN:</strong> Startseite 2 &rarr; <em>Einstellungen</em> &rarr; <em>WLAN</em>. Der CYD öffnet den Hotspot <strong>„CYD-Setup“</strong>. Handy damit verbinden &ndash; die Einrichtungsseite öffnet sich von selbst, sonst <strong>http://192.168.4.1</strong> aufrufen &rarr; WLAN wählen, Passwort eingeben, <em>Verbinden</em></li>
+      <li>Fertig! Im Heimnetz ist der CYD jetzt unter <strong>http://cyd.local</strong> erreichbar &ndash; dort öffnet sich die Begleit-App</li>
+    </ol>
+
+    <h2 style="font-size:1rem; margin:22px 0 10px; color:#8b949e;">Begleit-App</h2>
+    <p style="color:#c9d1d9; font-size:.92rem; line-height:1.5">Nicht nötig für den Betrieb &ndash; nach der WLAN-Einrichtung läuft alles direkt auf dem CYD. Neu gestaltet mit Live-Vorschau des Geräts: Akzentfarbe, Hintergrund und Kachelstil wählen, bis zu 10 Fotos in die Galerie laden, Apps per Ziehen sortieren, Ort, Haltestellen und Browser-Schnellwahl festlegen, Notizen schreiben, Nachtmodus und Sprit-Schlüssel einstellen.</p>
+    <ul class="steps" style="list-style:none; padding-left:0">
+      <li>&#127760; <strong>Im Heimnetz:</strong> <a href="http://cyd.local" style="color:#00d4ff">http://cyd.local</a> im Browser öffnen (läuft direkt auf dem CYD)</li>
+      <li>&#128241; <strong>Android-App:</strong> <a href="cyd-begleiter.apk" style="color:#00d4ff">cyd-begleiter.apk herunterladen</a> &ndash; findet den CYD automatisch im WLAN (Installation aus „unbekannten Quellen“ erlauben)</li>
+      <li>&#128196; <strong>Als HTML-Datei:</strong> <a href="app/index.html" download="cyd-begleiter.html" style="color:#00d4ff">cyd-begleiter.html herunterladen</a> und auf dem Handy oder PC öffnen. Die Fahrplansuche geht auch direkt <a href="app/" style="color:#00d4ff">hier online</a>, die Geräte-Einstellungen nur im Heimnetz.</li>
+    </ul>
+
+    <h2 style="font-size:1rem; margin:22px 0 10px; color:#8b949e;">Optional: echter Chrome mit Google über den PC</h2>
+    <p style="color:#c9d1d9; font-size:.92rem; line-height:1.5">Der Browser auf dem CYD funktioniert ohne PC. Wer Google und Webseiten mit Bildern und JavaScript möchte, kann zusätzlich einen echten Chrome unsichtbar auf dem PC laufen lassen &ndash; dazu die Adresse des PC-Servers in der Begleit-App unter <em>Gerät</em> eintragen.</p>
+    <ul class="steps" style="list-style:none; padding-left:0">
+      <li>&#128190; <a href="cyd-browser-server.zip" style="color:#00d4ff">cyd-browser-server.zip herunterladen</a> und auf dem PC entpacken (Python 3 von python.org nötig)</li>
+      <li>&#9654;&#65039; <strong>Windows:</strong> start-windows.bat doppelklicken &ndash; <strong>Linux/Mac/Pi:</strong> ./start.sh</li>
+      <li>&#127760; Auf dem CYD die App <strong>Browser</strong> öffnen &ndash; er verbindet sich mit dem eingetragenen PC</li>
+    </ul>
+
+    <div class="note">
+      &#9888; Benötigt Chrome oder Edge (Web Serial). Firefox und Safari werden nicht unterstützt.
+    </div>
+  </div>
+
+  <footer>ESP32-2432S028R &#183; ILI9341 &#183; ESP Web Tools</footer>
+</body>
+</html>

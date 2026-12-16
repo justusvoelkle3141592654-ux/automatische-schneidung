@@ -1,0 +1,28 @@
+{
+ "videos": [
+  {
+   "titel": "Der CYD stellt sich vor",
+   "datei": "cyd_intro.mjpeg",
+   "bild": "cyd_intro.jpg",
+   "fps": 12,
+   "frames": 240,
+   "info": "Animation · 20 s"
+  },
+  {
+   "titel": "Sternenflug",
+   "datei": "sternenflug.mjpeg",
+   "bild": "sternenflug.jpg",
+   "fps": 12,
+   "frames": 240,
+   "info": "Animation · 20 s"
+  },
+  {
+   "titel": "Aquarium",
+   "datei": "aquarium.mjpeg",
+   "bild": "aquarium.jpg",
+   "fps": 12,
+   "frames": 288,
+   "info": "Animation · 24 s"
+  }
+ ]
+}
